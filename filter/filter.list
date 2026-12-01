@@ -1,0 +1,4 @@
+# 个人域名分流
+host-suffix, gajukogyxywahu.com, reject
+host-suffix, ourdream.ai, reject
+host, btrace.qq.com, direct

@@ -1,0 +1,21 @@
+# Private profiles and credentials
+*.conf
+!/config.example.conf
+!/rewrite/rewrite.conf
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileconfig
+*.har
+.env*
+*.secrets*
+*credential*.json
+*token*.txt
+/private/
+/original/
+/snapshots/
+/dist/
+/share/
+*.zip
+__pycache__/

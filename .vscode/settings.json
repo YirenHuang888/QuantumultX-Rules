@@ -1,0 +1,140 @@
+{
+  "files.associations": {
+    "*.conf": "quantumultx",
+    "filter.list": "quantumultx"
+  },
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": "entity.name.section.quantumultx, punctuation.section.quantumultx",
+        "settings": {
+          "foreground": "#88CBFF",
+          "fontStyle": "bold"
+        }
+      },
+      {
+        "scope": "comment.line.quantumultx",
+        "settings": {
+          "foreground": "#91AD96",
+          "fontStyle": "italic"
+        }
+      },
+      {
+        "scope": "variable.other.key.quantumultx",
+        "settings": {
+          "foreground": "#E4BBFF",
+          "fontStyle": ""
+        }
+      },
+      {
+        "scope": "string.unquoted.value.quantumultx, string.quoted.quantumultx, string.unquoted.target.quantumultx",
+        "settings": {
+          "foreground": "#F0DFA5",
+          "fontStyle": ""
+        }
+      },
+      {
+        "scope": "string.other.link.quantumultx",
+        "settings": {
+          "foreground": "#86DDC0",
+          "fontStyle": ""
+        }
+      },
+      {
+        "scope": "string.regexp.quantumultx",
+        "settings": {
+          "foreground": "#F3AD84",
+          "fontStyle": ""
+        }
+      },
+      {
+        "scope": "keyword.other.quantumultx, keyword.other.rewrite.quantumultx, keyword.other.filter-type.quantumultx, keyword.other.task.quantumultx, support.function.rewrite.quantumultx",
+        "settings": {
+          "foreground": "#91BDF8",
+          "fontStyle": ""
+        }
+      },
+      {
+        "scope": "support.constant.policy.quantumultx",
+        "settings": {
+          "foreground": "#BBDF94",
+          "fontStyle": "bold"
+        }
+      },
+      {
+        "scope": "constant.language.quantumultx, constant.numeric.quantumultx",
+        "settings": {
+          "foreground": "#E9BE83",
+          "fontStyle": ""
+        }
+      }
+    ],
+    "[*Light*]": {
+      "textMateRules": [
+        {
+          "scope": "entity.name.section.quantumultx, punctuation.section.quantumultx",
+          "settings": {
+            "foreground": "#0C6096",
+            "fontStyle": "bold"
+          }
+        },
+        {
+          "scope": "comment.line.quantumultx",
+          "settings": {
+            "foreground": "#4F6A56",
+            "fontStyle": "italic"
+          }
+        },
+        {
+          "scope": "variable.other.key.quantumultx",
+          "settings": {
+            "foreground": "#753CA0",
+            "fontStyle": ""
+          }
+        },
+        {
+          "scope": "string.unquoted.value.quantumultx, string.quoted.quantumultx, string.unquoted.target.quantumultx",
+          "settings": {
+            "foreground": "#735811",
+            "fontStyle": ""
+          }
+        },
+        {
+          "scope": "string.other.link.quantumultx",
+          "settings": {
+            "foreground": "#087459",
+            "fontStyle": ""
+          }
+        },
+        {
+          "scope": "string.regexp.quantumultx",
+          "settings": {
+            "foreground": "#9D4E25",
+            "fontStyle": ""
+          }
+        },
+        {
+          "scope": "keyword.other.quantumultx, keyword.other.rewrite.quantumultx, keyword.other.filter-type.quantumultx, keyword.other.task.quantumultx, support.function.rewrite.quantumultx",
+          "settings": {
+            "foreground": "#254F95",
+            "fontStyle": ""
+          }
+        },
+        {
+          "scope": "support.constant.policy.quantumultx",
+          "settings": {
+            "foreground": "#416C22",
+            "fontStyle": "bold"
+          }
+        },
+        {
+          "scope": "constant.language.quantumultx, constant.numeric.quantumultx",
+          "settings": {
+            "foreground": "#965010",
+            "fontStyle": ""
+          }
+        }
+      ]
+    }
+  }
+}
