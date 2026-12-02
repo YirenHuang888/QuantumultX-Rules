@@ -1,0 +1,46 @@
+# 候选规则热加载模板（本机实际调试文件保存在 %LOCALAPPDATA%\iPhoneCapture\candidate_rules.yaml）
+# 修改后无需重启 mitmproxy，1 秒内自动生效；验收通过后可用 capture/rule_sync.py promote 合入 rewrite/rewrite.conf。
+rules:
+  - id: zhihu-disable-httpdns
+    name: 禁用知乎 HTTPDNS / BackupIP 防止绕过域名分流与重写
+    note: 2026-12-02 实机抓包验证命中并配合拦截 118.89.204.198 生效
+    enabled: true
+    verified: true
+    url_regex: '^https://appcloud2\.zhihu\.com/v3/config(?:\?[^#]*)?$'
+    hostname:
+      - appcloud2.zhihu.com
+    methods: [GET]
+    action: jq
+    expr: 'if type == "object" and (.config? | type) == "object" and (.config.zhcnh_thread_sync? | type) == "object" then .config.zhcnh_thread_sync.ZHBackUpIP_Switch_Open = "0" | .config.zhcnh_thread_sync.ZHSwitchHTTPDNSFunction_switchHTTPDNS = "0" | (if (.config.zhcnh_thread_sync.ZHSwitchHTTPDNSFunction_switchHTTPDNSNew? | type) == "object" then .config.zhcnh_thread_sync.ZHSwitchHTTPDNSFunction_switchHTTPDNSNew.ratio = 0 | .config.zhcnh_thread_sync.ZHSwitchHTTPDNSFunction_switchHTTPDNSNew.whiteHosts = [] else . end) else . end'
+
+  - id: zhihu-next-render-ad
+    name: 知乎连续切换回答时的内嵌广告
+    note: 2026-12-02 离线实抓样本 jq 等价校验通过，实机验收通过
+    enabled: true
+    verified: true
+    url_regex: '^https://api\.zhihu\.com/next-render(?:\?[^#]*)?$'
+    hostname:
+      - api.zhihu.com
+    methods: [GET]
+    action: filter-array
+    path: data
+    remove_if:
+      equals:
+        type: ad
+      embedded_json_nonempty_array:
+        field: adjson
+        key: ads
+
+  - id: zhihu-answer-bottom-v2-ad
+    name: 知乎回答末尾广告
+    note: 2026-12-02 离线实抓样本 jq 等价校验通过，实机验收通过
+    enabled: true
+    verified: true
+    url_regex: '^https://api\.zhihu\.com/commercial_api/answer/[0-9]+/bottom-v2(?:\?[^#]*)?$'
+    hostname:
+      - api.zhihu.com
+    methods: [GET]
+    action: clean-embedded-json
+    field: adjson
+    clear_arrays:
+      - ads
