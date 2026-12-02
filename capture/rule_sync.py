@@ -527,7 +527,7 @@ def cmd_promote(args):
 
 
 FORBIDDEN_EXTS = {".mitm", ".har", ".pcap", ".pcapng", ".jsonl", ".pem", ".key", ".p12", ".pfx", ".mobileconfig"}
-ALLOWED_CONFS = {"config.example.conf", "rewrite/rewrite.conf"}
+ALLOWED_CONFS = {"config.example.conf", "rewrite/rewrite.conf", "rewrite/nhentai.conf"}
 SECRET_PATTERNS = (
     ("private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
     ("proxy_uri", re.compile(r"\b(?:ss|ssr|vmess|vless|trojan|hysteria2?)://[^\s\"']{12,}", re.I)),

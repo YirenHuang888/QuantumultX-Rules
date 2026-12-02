@@ -7,6 +7,9 @@ ip-cidr, 118.89.204.198/32, reject
 ip6-cidr, 2402:4e00:1200:ed00:0:9089:6dac:96b6/128, reject
 
 # --- nhentai 相关 ---
+# 拦截 nhentai 弹窗跳转上游广告联盟与站内原生横幅广告域名（兜底分流；弹窗源头由重写规则拦截 /api/v2/zones/(i|h|pu) 彻底阻断）
+host-suffix, clickadu.net, reject
+host-suffix, tsyndicate.com, reject
 # 拦截 nhentai 第三方跳转/弹窗广告域名
 host-suffix, gajukogyxywahu.com, reject
 # 拦截 nhentai 常见广告落地页域名

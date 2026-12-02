@@ -2,6 +2,7 @@
 *.conf
 !/config.example.conf
 !/rewrite/rewrite.conf
+!/rewrite/nhentai.conf
 *.p12
 *.pfx
 *.pem

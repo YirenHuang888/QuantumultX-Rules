@@ -7,6 +7,7 @@
 | [config.example.conf](config.example.conf) | **完整逐行注释的脱敏远程订阅模板**（按模块和用途分组，补上机场即可直接导入） |
 | [filter/filter.list](filter/filter.list) | 本地分流规则：知乎 HTTPDNS 拦截、nhentai 广告域名拦截、`btrace.qq.com` 直连例外 |
 | [rewrite/rewrite.conf](rewrite/rewrite.conf) | 知乎去广告重写（8 条规则：禁 HTTPDNS、SDK 预加载、开屏、推荐流、悬浮窗、热榜、回答间、回答底部） |
+| [rewrite/nhentai.conf](rewrite/nhentai.conf) | nhentai 弹窗广告源头拦截（阻断 `/api/v2/zones/(i\|h\|pu)` 弹窗调度、上报与跳转接口） |
 | [scripts/zhihu.js](scripts/zhihu.js) | 知乎大响应体（~430 KB 首页推荐流与悬浮层）远程脚本，由 `rewrite.conf` 通过 HTTPS URL 自动拉取缓存 |
 | [scripts/sources.json](scripts/sources.json) | 四份上游规则的固定提交与 SHA-256 校验值 |
 | [scripts/build_config.py](scripts/build_config.py) | 结合仓库外私有底稿生成极简版（`--mode remote`）或全离线打包版（`--mode local`） |

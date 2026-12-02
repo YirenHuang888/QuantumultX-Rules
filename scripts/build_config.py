@@ -122,8 +122,10 @@ def write_profile(base_path, cache, output, fresh_certificate):
     # 保留私有域名和现有主机名顺序，再合并个人规则及固定快照的域名。
     base.remove(original_hostnames[0])
     personal_rewrites, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
+    nhentai_path = ROOT / "rewrite" / "nhentai.conf"
+    nhentai_rewrites, nhentai_hosts = split_rewrite(read_lines(nhentai_path)) if nhentai_path.is_file() else ([], [])
     extra_rewrites, extra_hosts = split_rewrite(snapshot_lines(sources["adrewrite"], cache))
-    hosts = list(dict.fromkeys(original_hosts + personal_hosts + extra_hosts))
+    hosts = list(dict.fromkeys(original_hosts + personal_hosts + nhentai_hosts + extra_hosts))
 
     snapshot_filters = []
     for name, policy, _tag in RULE_SOURCES:
@@ -131,7 +133,7 @@ def write_profile(base_path, cache, output, fresh_certificate):
 
     add_rules(base, MARKER_FILTER, read_lines(ROOT / "filter" / "filter.list"))
     add_rules(base, MARKER_UPSTREAM_FILTER, snapshot_filters)
-    add_rules(base, MARKER_REWRITE, personal_rewrites)
+    add_rules(base, MARKER_REWRITE, personal_rewrites + ([""] + nhentai_rewrites if nhentai_rewrites else []))
     add_rules(base, MARKER_UPSTREAM_REWRITE, extra_rewrites)
     add_rules(base, MARKER_HOSTNAME, ["hostname = " + ", ".join(hosts)])
     if fresh_certificate:
@@ -173,13 +175,15 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
     _, original_hosts = split_rewrite(original_hostnames)
 
     base.remove(original_hostnames[0])
-    personal_rewrites, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
-    hosts = list(dict.fromkeys(original_hosts + personal_hosts))
+    _, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
+    nhentai_path = ROOT / "rewrite" / "nhentai.conf"
+    nhentai_rewrites, nhentai_hosts = split_rewrite(read_lines(nhentai_path)) if nhentai_path.is_file() else ([], [])
+    hosts = list(dict.fromkeys(original_hosts + personal_hosts + nhentai_hosts))
 
     personal_filters = active(read_lines(ROOT / "filter" / "filter.list"))
     add_rules(base, MARKER_FILTER, personal_filters)
     add_rules(base, MARKER_UPSTREAM_FILTER, [])
-    add_rules(base, MARKER_REWRITE, active(personal_rewrites))
+    add_rules(base, MARKER_REWRITE, active(nhentai_rewrites))
     add_rules(base, MARKER_UPSTREAM_REWRITE, [])
     add_rules(base, MARKER_HOSTNAME, ["hostname = " + ", ".join(hosts)])
 
@@ -204,6 +208,7 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
         for name, policy, tag in RULE_SOURCES
     ]
     rewrite_remotes = [
+        f"{GITHUB_RAW_BASE}/rewrite/rewrite.conf, tag=知乎去广告, update-interval=86400, opt-parser=false, enabled=true",
         f"{sources['adrewrite']['url']}, tag=上游去广告重写, update-interval=86400, opt-parser=false, enabled=true",
     ]
 
@@ -214,7 +219,6 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
             [f"http={lab_ip}:18880, fast-open=false, udp-relay=false, tag=PC-Mitmproxy"],
         )
         _insert_into_section(base, "policy", ["static=PC-Lab, direct, PC-Mitmproxy"])
-        _insert_into_section(base, "filter_local", ["host-suffix, zhihu.com, PC-Lab"], at_top=True)
         rewrite_remotes.append(
             f"https://{lab_ip}:18881/rewrite/candidates.conf, tag=PC-Lab-Candidates, update-interval=3600, opt-parser=false, enabled=false"
         )
