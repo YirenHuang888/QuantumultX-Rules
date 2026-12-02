@@ -13,6 +13,11 @@ MARKER_UPSTREAM_FILTER = "# @snapshot-filter"
 MARKER_REWRITE = "# @personal-rewrite"
 MARKER_UPSTREAM_REWRITE = "# @snapshot-rewrite"
 MARKER_HOSTNAME = "# @combined-hostname"
+EMPTY_PROFILE_SECTIONS = {
+    "filter_local": ("filter_remote", "rewrite_remote", "server_local"),
+    "mitm": ("task_local", "http_backend"),
+}
+LOCAL_ONLY_SECTIONS = {"filter_remote", "rewrite_remote", "task_local"}
 
 
 def active(lines):
@@ -82,6 +87,27 @@ def add_rules(base, marker, rules):
     base[index:index + 1] = rules
 
 
+def complete_profile_sections(lines):
+    headers = []
+    for index, line in enumerate(lines):
+        match = re.fullmatch(r"\s*\[([a-z_]+)\]\s*", line, re.IGNORECASE)
+        if match:
+            headers.append((index, match[1].lower()))
+    section_names = {name for _, name in headers}
+    if len(section_names) != len(headers):
+        raise ValueError("私有基础配置含有重复的章节")
+
+    # 保留导入器要求的空章节，同时拒绝原先禁止的远程规则和任务内容。
+    for (start, name), (end, _) in zip(headers, headers[1:] + [(len(lines), "")]):
+        if name in LOCAL_ONLY_SECTIONS and active(lines[start + 1:end]):
+            raise ValueError(f"基础文件 [{name}] 必须为空")
+
+    for index, name in reversed(headers):
+        missing = EMPTY_PROFILE_SECTIONS.get(name, ())
+        lines[index:index] = [row for section in missing if section not in section_names
+                              for row in (f"[{section}]", "")]
+
+
 def write_profile(base_path, cache, output, fresh_certificate):
     if any(path.is_relative_to(ROOT) for path in (base_path, cache, output)):
         raise ValueError("私有基础配置、快照缓存和输出必须放在公开仓库外")
@@ -110,10 +136,8 @@ def write_profile(base_path, cache, output, fresh_certificate):
     if fresh_certificate:
         base = [line for line in base if not re.match(r"^\s*(?:p12|passphrase)\s*=", line, re.IGNORECASE)]
 
-    # 输出只包含本地分流和重写，两份节点订阅仍由设备的原设置管理。
+    complete_profile_sections(base)
     text = "\n".join(base).rstrip() + "\n"
-    if re.search(r"(?im)^\s*\[(filter_remote|rewrite_remote|task_local)\]\s*$", text):
-        raise ValueError("基础文件仍有远程规则章节或已移除的任务章节")
     atomic_write(output, text.encode("utf-8"))
     print(f"已生成 {output.name}，加载 {len(snapshot_filters)} 条固定分流、{len(extra_rewrites)} 条固定重写")
 
