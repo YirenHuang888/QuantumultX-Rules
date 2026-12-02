@@ -18,6 +18,7 @@ from mitmproxy import flowfilter
 from hot_rules import DEFAULT_RULES_PATH, load_rules_file, replay_rules_on_batch
 from inspect_capture import SCOPE_PRESETS, add_analysis_commands
 from net_utils import detect_lan_interface, list_lan_interfaces, tcp_port_open
+from presets import save_active_preset
 
 
 ROOT = Path(os.environ["LOCALAPPDATA"]) / "iPhoneCapture"
@@ -274,6 +275,8 @@ def start(args):
         state["wireguard_conf"] = str(ROOT / "ca" / "wireguard.conf")
     (batch / "session.json").write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     (ROOT / "current.json").write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    if args.scope is None:
+        save_active_preset(args.preset)
 
     for _ in range(80):
         if (batch / "ready").exists() and process.poll() is None:

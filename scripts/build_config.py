@@ -8,7 +8,15 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 GITHUB_RAW_BASE = "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main"
-RULE_SOURCES = (("splash", "reject", "开屏去广告"), ("adlite", "reject", "上游广告拦截"), ("china", "direct", "国内直连"))
+RULE_SOURCES = (("china", "direct", "国内直连"),)
+APP_LABELS = {
+    "zhihu": "知乎",
+    "nhentai": "nhentai",
+    "bilibili": "B站",
+    "wechat": "微信",
+    "maimai": "脉脉",
+}
+APP_ORDER = ("zhihu", "nhentai", "bilibili", "wechat", "maimai")
 MARKER_FILTER = "# @personal-filter"
 MARKER_UPSTREAM_FILTER = "# @snapshot-filter"
 MARKER_REWRITE = "# @personal-rewrite"
@@ -38,6 +46,23 @@ def atomic_write(path, data):
         temp_path.replace(path)
     finally:
         temp_path.unlink(missing_ok=True)
+
+
+def _app_sort_key(path):
+    stem = path.stem.lower()
+    idx = APP_ORDER.index(stem) if stem in APP_ORDER else len(APP_ORDER)
+    return (idx, stem)
+
+
+def discover_app_files(folder, suffix):
+    directory = ROOT / folder
+    if not directory.is_dir():
+        return []
+    return sorted((p for p in directory.iterdir() if p.is_file() and p.suffix == suffix), key=_app_sort_key)
+
+
+def app_label(stem):
+    return APP_LABELS.get(stem.lower(), stem)
 
 
 def snapshot_lines(source, cache):
@@ -109,42 +134,6 @@ def complete_profile_sections(lines):
                               for row in (f"[{section}]", "")]
 
 
-def write_profile(base_path, cache, output, fresh_certificate):
-    if any(path.is_relative_to(ROOT) for path in (base_path, cache, output)):
-        raise ValueError("私有基础配置、快照缓存和输出必须放在公开仓库外")
-    sources = {item["name"]: item for item in json.loads((ROOT / "scripts" / "sources.json").read_text(encoding="utf-8"))}
-    base = read_lines(base_path)
-    original_hostnames = [line for line in active(base) if re.match(r"^hostname\s*=", line, re.IGNORECASE)]
-    if len(original_hostnames) != 1:
-        raise ValueError("私有基础配置必须包含一行现有的 MITM hostname")
-    _, original_hosts = split_rewrite(original_hostnames)
-
-    # 保留私有域名和现有主机名顺序，再合并个人规则及固定快照的域名。
-    base.remove(original_hostnames[0])
-    personal_rewrites, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
-    nhentai_path = ROOT / "rewrite" / "nhentai.conf"
-    nhentai_rewrites, nhentai_hosts = split_rewrite(read_lines(nhentai_path)) if nhentai_path.is_file() else ([], [])
-    extra_rewrites, extra_hosts = split_rewrite(snapshot_lines(sources["adrewrite"], cache))
-    hosts = list(dict.fromkeys(original_hosts + personal_hosts + nhentai_hosts + extra_hosts))
-
-    snapshot_filters = []
-    for name, policy, _tag in RULE_SOURCES:
-        snapshot_filters.extend(with_policy(snapshot_lines(sources[name], cache), policy))
-
-    add_rules(base, MARKER_FILTER, read_lines(ROOT / "filter" / "filter.list"))
-    add_rules(base, MARKER_UPSTREAM_FILTER, snapshot_filters)
-    add_rules(base, MARKER_REWRITE, personal_rewrites + ([""] + nhentai_rewrites if nhentai_rewrites else []))
-    add_rules(base, MARKER_UPSTREAM_REWRITE, extra_rewrites)
-    add_rules(base, MARKER_HOSTNAME, ["hostname = " + ", ".join(hosts)])
-    if fresh_certificate:
-        base = [line for line in base if not re.match(r"^\s*(?:p12|passphrase)\s*=", line, re.IGNORECASE)]
-
-    complete_profile_sections(base)
-    text = "\n".join(base).rstrip() + "\n"
-    atomic_write(output, text.encode("utf-8"))
-    print(f"已生成 {output.name}，加载 {len(snapshot_filters)} 条固定分流、{len(extra_rewrites)} 条固定重写")
-
-
 def _insert_into_section(lines, section_name, new_rows, at_top=False):
     header_pat = re.compile(rf"^\s*\[{re.escape(section_name)}\]\s*$", re.IGNORECASE)
     any_header = re.compile(r"^\s*\[[a-z_]+\]\s*$", re.IGNORECASE)
@@ -163,29 +152,81 @@ def _insert_into_section(lines, section_name, new_rows, at_top=False):
     raise ValueError(f"未找到章节 [{section_name}]")
 
 
+def _clear_section_active_lines(lines, section_name):
+    header_pat = re.compile(rf"^\s*\[{re.escape(section_name)}\]\s*$", re.IGNORECASE)
+    any_header = re.compile(r"^\s*\[[a-z_]+\]\s*$", re.IGNORECASE)
+    for idx, line in enumerate(lines):
+        if header_pat.fullmatch(line):
+            end = idx + 1
+            while end < len(lines) and not any_header.fullmatch(lines[end]):
+                end += 1
+            kept = [row for row in lines[idx + 1:end] if not row.strip() or row.lstrip().startswith(("#", ";", "//"))]
+            lines[idx + 1:end] = kept
+            return
+
+
+def write_profile(base_path, cache, output, fresh_certificate):
+    """生成全离线打包版配置（内嵌全部个人按 App 分流/重写规则及国内直连快照）。"""
+    if any(path.is_relative_to(ROOT) for path in (base_path, cache, output)):
+        raise ValueError("私有基础配置、快照缓存和输出必须放在公开仓库外")
+    sources = {item["name"]: item for item in json.loads((ROOT / "scripts" / "sources.json").read_text(encoding="utf-8"))}
+    base = read_lines(base_path)
+    original_hostnames = [line for line in active(base) if re.match(r"^hostname\s*=", line, re.IGNORECASE)]
+    if original_hostnames:
+        base.remove(original_hostnames[0])
+
+    personal_filters = []
+    for path in discover_app_files("filter", ".list"):
+        personal_filters.extend(read_lines(path))
+        personal_filters.append("")
+
+    personal_rewrites = []
+    rewrite_hosts = []
+    for path in discover_app_files("rewrite", ".conf"):
+        rules, hosts = split_rewrite(read_lines(path))
+        rewrite_hosts.extend(hosts)
+        personal_rewrites.extend(rules)
+        personal_rewrites.append("")
+
+    hosts = list(dict.fromkeys(rewrite_hosts))
+
+    snapshot_filters = []
+    for name, policy, _tag in RULE_SOURCES:
+        snapshot_filters.extend(with_policy(snapshot_lines(sources[name], cache), policy))
+
+    # 移除底稿里可能残留的旧版硬编码重写，避免与 rewrite/*.conf 重复
+    _clear_section_active_lines(base, "rewrite_local")
+    add_rules(base, MARKER_FILTER, personal_filters)
+    add_rules(base, MARKER_UPSTREAM_FILTER, snapshot_filters)
+    add_rules(base, MARKER_REWRITE, personal_rewrites)
+    add_rules(base, MARKER_UPSTREAM_REWRITE, [])
+    add_rules(base, MARKER_HOSTNAME, ["hostname = " + ", ".join(hosts)] if hosts else [])
+    if fresh_certificate:
+        base = [line for line in base if not re.match(r"^\s*(?:p12|passphrase)\s*=", line, re.IGNORECASE)]
+
+    complete_profile_sections(base)
+    text = "\n".join(base).rstrip() + "\n"
+    atomic_write(output, text.encode("utf-8"))
+    print(f"已生成离线打包版 {output.name}，加载 {len(snapshot_filters)} 条国内直连分流、{len(hosts)} 个 MITM 域名")
+
+
 def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab=False, lab_ip="192.168.137.1"):
-    """生成极简 ~70 行远程订阅版配置：个人分流放本地保优先，上游大列表与重写走固定远程订阅，零本地 JS 依赖。"""
+    """生成按 App 拆分的极简远程订阅版配置：所有 App 规则走 remote，*_local 仅保留全局底座。"""
     if any(path.is_relative_to(ROOT) for path in (base_path, output)):
         raise ValueError("私有基础配置和输出必须放在公开仓库外")
     sources = {item["name"]: item for item in json.loads((ROOT / "scripts" / "sources.json").read_text(encoding="utf-8"))}
     base = read_lines(base_path)
     original_hostnames = [line for line in active(base) if re.match(r"^hostname\s*=", line, re.IGNORECASE)]
-    if len(original_hostnames) != 1:
-        raise ValueError("私有基础配置必须包含一行现有的 MITM hostname")
-    _, original_hosts = split_rewrite(original_hostnames)
+    for line in original_hostnames:
+        base.remove(line)
 
-    base.remove(original_hostnames[0])
-    _, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
-    nhentai_path = ROOT / "rewrite" / "nhentai.conf"
-    nhentai_rewrites, nhentai_hosts = split_rewrite(read_lines(nhentai_path)) if nhentai_path.is_file() else ([], [])
-    hosts = list(dict.fromkeys(original_hosts + personal_hosts + nhentai_hosts))
-
-    personal_filters = active(read_lines(ROOT / "filter" / "filter.list"))
-    add_rules(base, MARKER_FILTER, personal_filters)
+    # 远程订阅版下，个人 App 规则全部走 *_remote，本地区块仅留全局底座
+    _clear_section_active_lines(base, "rewrite_local")
+    add_rules(base, MARKER_FILTER, [])
     add_rules(base, MARKER_UPSTREAM_FILTER, [])
-    add_rules(base, MARKER_REWRITE, active(nhentai_rewrites))
+    add_rules(base, MARKER_REWRITE, [])
     add_rules(base, MARKER_UPSTREAM_REWRITE, [])
-    add_rules(base, MARKER_HOSTNAME, ["hostname = " + ", ".join(hosts)])
+    add_rules(base, MARKER_HOSTNAME, [])
 
     if fresh_certificate:
         base = [line for line in base if not re.match(r"^\s*(?:p12|passphrase)\s*=", line, re.IGNORECASE)]
@@ -203,14 +244,27 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
 
     complete_profile_sections(base)
 
-    filter_remotes = [
-        f"{sources[name]['url']}, tag={tag}, force-policy={policy}, update-interval=86400, opt-parser=false, enabled=true"
-        for name, policy, tag in RULE_SOURCES
-    ]
-    rewrite_remotes = [
-        f"{GITHUB_RAW_BASE}/rewrite/rewrite.conf, tag=知乎去广告, update-interval=86400, opt-parser=false, enabled=true",
-        f"{sources['adrewrite']['url']}, tag=上游去广告重写, update-interval=86400, opt-parser=false, enabled=true",
-    ]
+    filter_remotes = []
+    if include_lab:
+        filter_remotes.append(
+            f"https://{lab_ip}:18881/filter/capture-scope.list, tag=PC-Lab抓包范围, force-policy=PC-Mitmproxy, update-interval=3600, opt-parser=false, enabled=false"
+        )
+    for path in discover_app_files("filter", ".list"):
+        label = app_label(path.stem)
+        filter_remotes.append(
+            f"{GITHUB_RAW_BASE}/filter/{path.name}, tag={label}分流, force-policy=reject, update-interval=86400, opt-parser=false, enabled=true"
+        )
+    for name, policy, tag in RULE_SOURCES:
+        filter_remotes.append(
+            f"{sources[name]['url']}, tag={tag}, force-policy={policy}, update-interval=86400, opt-parser=false, enabled=true"
+        )
+
+    rewrite_remotes = []
+    for path in discover_app_files("rewrite", ".conf"):
+        label = app_label(path.stem)
+        rewrite_remotes.append(
+            f"{GITHUB_RAW_BASE}/rewrite/{path.name}, tag={label}重写, update-interval=86400, opt-parser=false, enabled=true"
+        )
 
     if include_lab:
         _insert_into_section(
@@ -218,9 +272,8 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
             "server_local",
             [f"http={lab_ip}:18880, fast-open=false, udp-relay=false, tag=PC-Mitmproxy"],
         )
-        _insert_into_section(base, "policy", ["static=PC-Lab, direct, PC-Mitmproxy"])
         rewrite_remotes.append(
-            f"https://{lab_ip}:18881/rewrite/candidates.conf, tag=PC-Lab-Candidates, update-interval=3600, opt-parser=false, enabled=false"
+            f"https://{lab_ip}:18881/rewrite/candidates.conf, tag=PC-Lab候选规则, update-interval=3600, opt-parser=false, enabled=false"
         )
 
     _insert_into_section(base, "filter_remote", filter_remotes)
@@ -232,13 +285,13 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
 
 
 def main():
-    parser = argparse.ArgumentParser(description="从本地规则和固定上游快照生成 Quantumult X 私有配置")
+    parser = argparse.ArgumentParser(description="从按 App 拆分的规则生成 Quantumult X 私有配置")
     parser.add_argument("--base", type=Path, required=True, help="仓库外的私有基础配置")
     parser.add_argument("--cache", type=Path, help="仓库外的固定快照目录（--mode local 时必填）")
     parser.add_argument("--output", type=Path, required=True, help="仓库外的配置输出路径")
-    parser.add_argument("--mode", choices=("local", "remote"), default="local", help="local=全离线打包版，remote=极简远程订阅版")
-    parser.add_argument("--include-lab", action="store_true", help="在 remote 模式下附带 PC-Lab 抓包调试开关")
-    parser.add_argument("--lab-ip", default="192.168.137.1", help="配合 --include-lab 的电脑局域网/热点 IP")
+    parser.add_argument("--mode", choices=("local", "remote"), default="remote", help="remote=极简按 App 远程订阅版（默认），local=全离线打包版")
+    parser.add_argument("--include-lab", action="store_true", help="在 remote 模式下附带 PC-Lab 抓包调试入口（默认关闭）")
+    parser.add_argument("--lab-ip", default="192.168.137.1", help="配合 --include-lab 的电脑热点/局域网 IP（Windows 移动热点固定为 192.168.137.1）")
     parser.add_argument("--fresh-certificate", action="store_true", help="去掉旧的 MITM 证书和口令")
     args = parser.parse_args()
     try:

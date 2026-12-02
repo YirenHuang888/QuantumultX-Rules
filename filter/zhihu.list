@@ -1,0 +1,4 @@
+# 知乎分流规则（供 [filter_remote] 订阅）
+# 拦截知乎 HTTPDNS IPv4/IPv6，防止 api.zhihu.com 绕过域名分流与去广告重写
+ip-cidr, 118.89.204.198/32, reject
+ip6-cidr, 2402:4e00:1200:ed00:0:9089:6dac:96b6/128, reject

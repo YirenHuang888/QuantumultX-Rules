@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 from mitmproxy import exceptions, flowfilter, http, io
 
+from presets import SCOPE_PRESETS, THIRD_PARTY_AD_HOST_RE, THIRD_PARTY_AD_PATTERNS, THIRD_PARTY_AD_SCOPE
+
 
 MAX_JSON_BYTES = 4 * 1024 * 1024
 MAX_SCHEMA_NODES = 16000
@@ -33,42 +35,6 @@ CARD_TYPES = {
     "question",
     "zvideo",
     "commercial",
-}
-
-# 常见国内/聚合第三方广告 SDK 域名（聚焦广告 API/配置/竞价接口，尽量避开大体积常规图片 CDN）
-THIRD_PARTY_AD_PATTERNS = (
-    r"(?:[^:]+\.)?pangolin-sdk-toutiao(?:-[a-z0-9]+)?\.com",
-    r"(?:[^:]+\.)?csjplatform\.com",
-    r"(?:[^:]+\.)?pglstatp-toutiao\.com",
-    r"ad\.zijieapi\.com",
-    r"(?:[^:]+\.)?gdt\.qq\.com",
-    r"sdk\.e\.qq\.com",
-    r"adsmind\.gdtimg\.com",
-    r"open\.e\.kuaishou\.com",
-    r"ad\.partner\.gifshow\.com",
-    r"mobads(?:-[a-z0-9-]+)?\.baidu\.com",
-    r"cpro\.baidu\.com",
-    r"(?:[^:]+\.)?sigmob\.cn",
-    r"(?:[^:]+\.)?anythinktech\.com",
-    r"(?:[^:]+\.)?rayjump\.com",
-    r"(?:[^:]+\.)?mintegral\.com",
-    r"(?:[^:]+\.)?tanx\.com",
-    r"(?:[^:]+\.)?miaozhen\.com",
-    r"(?:[^:]+\.)?beizi\.biz",
-    r"(?:[^:]+\.)?ubixioe\.com",
-)
-THIRD_PARTY_AD_SCOPE = "|".join(THIRD_PARTY_AD_PATTERNS)
-THIRD_PARTY_AD_HOST_RE = re.compile(rf"^(?:{THIRD_PARTY_AD_SCOPE})(?::\d+)?$", re.I)
-
-PROBE_SCOPE = r"example\.com|httpbin\.org"
-
-SCOPE_PRESETS = {
-    "zhihu": rf"^(?:(?:[^:]+\.)?zhihu\.com|{THIRD_PARTY_AD_SCOPE}|{PROBE_SCOPE})(?::\d+)?$",
-    "zhihu-core": rf"^(?:(?:[^:]+\.)?zhihu\.com|{PROBE_SCOPE})(?::\d+)?$",
-    "wechat": rf"^(?:(?:[^:]+\.)?weixin\.qq\.com|(?:[^:]+\.)?wechat\.com|{THIRD_PARTY_AD_SCOPE}|{PROBE_SCOPE})(?::\d+)?$",
-    "maimai": rf"^(?:(?:[^:]+\.)?maimai\.cn|{THIRD_PARTY_AD_SCOPE}|{PROBE_SCOPE})(?::\d+)?$",
-    "ads-sdk": rf"^(?:{THIRD_PARTY_AD_SCOPE}|{PROBE_SCOPE})(?::\d+)?$",
-    "all": "",
 }
 
 

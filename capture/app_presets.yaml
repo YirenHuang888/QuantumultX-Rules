@@ -1,0 +1,115 @@
+# 抓包 App 预设（单一数据源）：
+# - capture/lab.py 用它生成 mitmproxy --allow-hosts，只解密目标 App，其余流量自动 TLS 透传
+# - capture/rule_sync.py 用它动态生成 /filter/capture-scope.list，供手机 QX [filter_remote] 订阅
+# - 以后扩展新 App，只需在此新增预设，手机主配置永远无需手动改 [filter_local]
+
+probe_domains:
+  - example.com
+  - httpbin.org
+
+third_party_ad_domains:
+  # 穿山甲 / 字节广告 SDK
+  - pangolin-sdk-toutiao.com
+  - pangolin-sdk-toutiao-b.com
+  - csjplatform.com
+  - pglstatp-toutiao.com
+  - ad.zijieapi.com
+  # 优量汇 / 腾讯广告 SDK
+  - gdt.qq.com
+  - sdk.e.qq.com
+  - adsmind.gdtimg.com
+  # 快手联盟
+  - open.e.kuaishou.com
+  - ad.partner.gifshow.com
+  # 百度百青藤
+  - mobads.baidu.com
+  - mobads-logs.baidu.com
+  - cpro.baidu.com
+  # 其他常见聚合 SDK
+  - sigmob.cn
+  - anythinktech.com
+  - rayjump.com
+  - mintegral.com
+  - tanx.com
+  - miaozhen.com
+  - beizi.biz
+  - ubixioe.com
+
+presets:
+  zhihu:
+    label: 知乎
+    app: zhihu
+    domains:
+      - zhihu.com
+    include_ads_sdk: true
+    include_probe: true
+
+  zhihu-core:
+    label: 知乎（仅主域）
+    app: zhihu
+    domains:
+      - zhihu.com
+    include_ads_sdk: false
+    include_probe: true
+
+  bilibili:
+    label: B站
+    app: bilibili
+    domains:
+      - bilibili.com
+      - biliapi.net
+      - biliapi.com
+      - biligame.com
+    include_ads_sdk: true
+    include_probe: true
+
+  bilibili-core:
+    label: B站（仅主域）
+    app: bilibili
+    domains:
+      - bilibili.com
+      - biliapi.net
+      - biliapi.com
+      - biligame.com
+    include_ads_sdk: false
+    include_probe: true
+
+  nhentai:
+    label: nhentai
+    app: nhentai
+    domains:
+      - nhentai.net
+    include_ads_sdk: false
+    include_probe: true
+
+  wechat:
+    label: 微信
+    app: wechat
+    domains:
+      - weixin.qq.com
+      - wechat.com
+    include_ads_sdk: true
+    include_probe: true
+
+  maimai:
+    label: 脉脉
+    app: maimai
+    domains:
+      - maimai.cn
+    include_ads_sdk: true
+    include_probe: true
+
+  ads-sdk:
+    label: 仅第三方广告SDK
+    app: ads-sdk
+    domains: []
+    include_ads_sdk: true
+    include_probe: true
+
+  all:
+    label: 全流量摸底（全部解密）
+    app: all
+    domains: []
+    allow_all: true
+    include_ads_sdk: false
+    include_probe: false

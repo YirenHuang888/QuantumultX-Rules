@@ -11,6 +11,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -27,17 +28,33 @@ from hot_rules import (
     run_jq_binary,
 )
 from net_utils import detect_lan_interface, tcp_port_open
+from presets import SCOPE_PRESETS, get_active_preset, preset_app_name, render_qx_capture_scope
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-REWRITE_CONF = REWRITE_PATH = REPO_ROOT / "rewrite" / "rewrite.conf"
-FILTER_LIST = REPO_ROOT / "filter" / "filter.list"
+APP_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+DEFAULT_APP = "zhihu"
 LOCAL_ROOT = Path(os.environ["LOCALAPPDATA"]) / "iPhoneCapture"
 CA_PEM = LOCAL_ROOT / "ca" / "mitmproxy-ca.pem"
 TLS_DIR = LOCAL_ROOT / "sync-tls"
 STATE_FILE = LOCAL_ROOT / "rule_sync.json"
 DEFAULT_SYNC_PORT = 18881
 GITHUB_RAW_BASE = "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main"
+
+
+def _normalize_app_name(app_name):
+    name = (app_name or "").strip().lower()
+    if not APP_NAME_RE.fullmatch(name):
+        raise ValueError(f"非法的 App 名称：{app_name!r}（仅允许小写字母、数字、下划线、短横线）")
+    return name
+
+
+def app_rewrite_path(app_name=DEFAULT_APP):
+    return REPO_ROOT / "rewrite" / f"{_normalize_app_name(app_name)}.conf"
+
+
+def app_filter_path(app_name=DEFAULT_APP):
+    return REPO_ROOT / "filter" / f"{_normalize_app_name(app_name)}.list"
 
 
 def _process_alive(pid):
@@ -94,8 +111,9 @@ def render_candidates_conf(rules_path, only_enabled=True):
     return "\n".join(header + lines).rstrip() + "\n", rules, hosts
 
 
-def render_merged_dev_conf(rules_path, rewrite_path=REWRITE_CONF):
-    base_text = rewrite_path.read_text(encoding="utf-8-sig") if rewrite_path.is_file() else ""
+def render_merged_dev_conf(rules_path, rewrite_path=None):
+    target_path = rewrite_path or app_rewrite_path(DEFAULT_APP)
+    base_text = target_path.read_text(encoding="utf-8-sig") if target_path.is_file() else ""
     base_hosts, base_lines = _split_rewrite_conf(base_text)
     existing_patterns = set()
     for line in base_lines:
@@ -223,24 +241,15 @@ def _resolve_server_net(listen_arg, client_arg, allow_private):
 
 
 def build_qx_snippet(ip_str, capture_port=18880, sync_port=DEFAULT_SYNC_PORT):
-    return f"""# ===== 一次性加入 Quantumult X 配置（此后永久复用） =====
-# 1) 在 [server_local] 添加指向电脑 mitmproxy 的 HTTP 节点：
+    return f"""# ===== 一次性加入 Quantumult X 配置（此后切换 App 零手动编辑） =====
+# 1) 在 [server_local] 添加指向电脑 mitmproxy 的 HTTP 节点（Windows 移动热点固定 IP 为 192.168.137.1）：
 http={ip_str}:{capture_port}, fast-open=false, udp-relay=false, tag=PC-Mitmproxy
 
-# 2) 在 [policy] 添加调试切换策略组（平时选 direct，抓包时切到 PC-Mitmproxy）：
-static=PC-Lab, direct, PC-Mitmproxy
+# 2) 在 [filter_remote] 顶部添加动态抓包范围订阅（平时关闭；换 App 时电脑切 --preset，手机点刷新并开启）：
+https://{ip_str}:{sync_port}/filter/capture-scope.list, tag=PC-Lab抓包范围, force-policy=PC-Mitmproxy, update-interval=3600, opt-parser=false, enabled=false
 
-# 3) 在 [filter_local] 顶部（其他知乎规则之前）加一条分流开关：
-#    平时 PC-Lab 选 direct 完全不影响日常；抓包时把 PC-Lab 切到 PC-Mitmproxy，并临时关掉 QX 的 MitM/重写。
-host-suffix, zhihu.com, PC-Lab
-
-# 4) 在 [rewrite_remote] 添加本地验收订阅（使用手机已信任的 mitmproxy CA，免 GitHub 缓存）：
-#    - 仅叠加验收候选规则（推荐，不与现有 rewrite_local 冲突）：
-https://{ip_str}:{sync_port}/rewrite/candidates.conf, tag=PC-Lab-Candidates, update-interval=3600, opt-parser=false, enabled=true
-#    - 或验收合并后的完整个人重写：
-# https://{ip_str}:{sync_port}/rewrite/dev.conf, tag=PC-Lab-Dev, update-interval=3600, opt-parser=false, enabled=false
-#    - 正式发布版（GitHub Raw）：
-# {GITHUB_RAW_BASE}/rewrite/rewrite.conf, tag=Personal-Rewrite, update-interval=86400, opt-parser=false, enabled=false
+# 3) 在 [rewrite_remote] 添加本地候选规则验收订阅（平时关闭，零缓存实时拉取）：
+https://{ip_str}:{sync_port}/rewrite/candidates.conf, tag=PC-Lab候选规则, update-interval=3600, opt-parser=false, enabled=false
 # ===== 结束 =====
 """
 
@@ -283,7 +292,11 @@ def cmd_serve(args):
             if not _client_allowed(peer, nets, allow_private):
                 self.send_error(403, "Client outside allowlist")
                 return
-            path = self.path.split("?", 1)[0]
+            parsed = urlsplit(self.path)
+            path = parsed.path
+            query = parse_qs(parsed.query)
+            requested_app = (query.get("app", [None])[0] or "").strip() or None
+            requested_preset = (query.get("preset", [None])[0] or "").strip() or None
             try:
                 if path == "/health":
                     rules = load_rules_file(rules_path) if rules_path.is_file() else []
@@ -292,22 +305,39 @@ def cmd_serve(args):
                             "ok": True,
                             "listen": listen_ip,
                             "port": args.port,
+                            "active_preset": get_active_preset(),
+                            "available_presets": sorted(SCOPE_PRESETS.keys()),
                             "enabled_candidates": [r.id for r in rules if r.enabled],
                         },
                         ensure_ascii=False,
                     ).encode("utf-8")
                     self._send_bytes(200, body, "application/json; charset=utf-8")
+                elif path == "/filter/capture-scope.list":
+                    text, _, _ = render_qx_capture_scope(preset_name=requested_preset)
+                    self._send_bytes(200, text.encode("utf-8"))
                 elif path == "/rewrite/candidates.conf":
                     text, _, _ = render_candidates_conf(rules_path, only_enabled=True)
                     self._send_bytes(200, text.encode("utf-8"))
                 elif path == "/rewrite/dev.conf":
-                    text = render_merged_dev_conf(rules_path, REWRITE_CONF)
+                    app_name = requested_app or preset_app_name(get_active_preset())
+                    target = app_rewrite_path(app_name if app_name in {"zhihu", "nhentai"} or app_rewrite_path(app_name).is_file() else DEFAULT_APP)
+                    text = render_merged_dev_conf(rules_path, target)
                     self._send_bytes(200, text.encode("utf-8"))
                 elif path == "/rewrite/prod.conf":
-                    text = REWRITE_CONF.read_text(encoding="utf-8-sig")
+                    app_name = requested_app or DEFAULT_APP
+                    target = app_rewrite_path(app_name)
+                    if not target.is_file():
+                        self.send_error(404)
+                        return
+                    text = target.read_text(encoding="utf-8-sig")
                     self._send_bytes(200, text.encode("utf-8"))
                 elif path == "/filter/dev.list":
-                    text = FILTER_LIST.read_text(encoding="utf-8-sig")
+                    app_name = requested_app or DEFAULT_APP
+                    target = app_filter_path(app_name)
+                    if not target.is_file():
+                        self.send_error(404)
+                        return
+                    text = target.read_text(encoding="utf-8-sig")
                     self._send_bytes(200, text.encode("utf-8"))
                 elif path == "/qx-snippet":
                     text = build_qx_snippet(listen_ip, sync_port=args.port)
@@ -335,6 +365,7 @@ def cmd_serve(args):
         "allow_clients": allow_spec,
         "rules_file": str(rules_path),
         "urls": {
+            "capture_scope": f"https://{listen_ip}:{args.port}/filter/capture-scope.list",
             "candidates": f"https://{listen_ip}:{args.port}/rewrite/candidates.conf",
             "dev": f"https://{listen_ip}:{args.port}/rewrite/dev.conf",
             "prod": f"https://{listen_ip}:{args.port}/rewrite/prod.conf",
@@ -453,6 +484,9 @@ def cmd_compile(args):
 
 
 def cmd_promote(args):
+    app_name = _normalize_app_name(args.app)
+    target_conf = app_rewrite_path(app_name)
+
     all_rules = load_rules_file(args.rules)
     if args.id:
         wanted = set(args.id)
@@ -463,13 +497,17 @@ def cmd_promote(args):
     elif args.verified:
         selected = [r for r in all_rules if r.verified]
     else:
-        raise ValueError("请指定 --id <规则ID> 或 --verified 选择要合入 rewrite/rewrite.conf 的规则。")
+        raise ValueError(f"请指定 --id <规则ID> 或 --verified 选择要合入 rewrite/{app_name}.conf 的规则。")
 
     if not selected:
         raise ValueError("没有符合条件的候选规则可合入。")
 
-    base_text = REWRITE_CONF.read_text(encoding="utf-8-sig")
-    base_hosts, base_lines = _split_rewrite_conf(base_text)
+    if target_conf.is_file():
+        base_text = target_conf.read_text(encoding="utf-8-sig")
+        base_hosts, base_lines = _split_rewrite_conf(base_text)
+    else:
+        base_hosts = []
+        base_lines = ["", f"# ===== {app_name} 去广告 =====", f"# ===== {app_name} 去广告结束 ====="]
 
     existing_patterns = {}
     for idx, line in enumerate(base_lines):
@@ -500,23 +538,28 @@ def cmd_promote(args):
 
     hosts = list(dict.fromkeys(base_hosts + extra_hosts))
     if new_blocks:
-        end_marker = "# ===== 知乎去广告结束 ====="
-        if end_marker in base_lines:
-            pos = base_lines.index(end_marker)
-            base_lines[pos:pos] = new_blocks
+        end_idx = next(
+            (i for i, row in enumerate(base_lines) if re.match(r"^#\s*=====\s*.*去广告结束\s*=====\s*$", row)),
+            None,
+        )
+        if end_idx is not None:
+            base_lines[end_idx:end_idx] = new_blocks
         else:
             base_lines.extend([""] + new_blocks)
 
-    final_text = "\n".join([f"hostname = {', '.join(hosts)}"] + base_lines).rstrip() + "\n"
+    header = [f"hostname = {', '.join(hosts)}"] if hosts else []
+    final_text = "\n".join(header + base_lines).rstrip() + "\n"
     if args.dry_run:
         print(final_text, end="")
         return
 
-    REWRITE_CONF.write_text(final_text, encoding="utf-8", newline="\n")
+    target_conf.parent.mkdir(parents=True, exist_ok=True)
+    target_conf.write_text(final_text, encoding="utf-8", newline="\n")
     print(
         json.dumps(
             {
-                "rewrite_conf": str(REWRITE_CONF),
+                "app": app_name,
+                "rewrite_conf": str(target_conf),
                 "added": added,
                 "updated": updated,
                 "hostnames": hosts,
@@ -527,7 +570,7 @@ def cmd_promote(args):
 
 
 FORBIDDEN_EXTS = {".mitm", ".har", ".pcap", ".pcapng", ".jsonl", ".pem", ".key", ".p12", ".pfx", ".mobileconfig"}
-ALLOWED_CONFS = {"config.example.conf", "rewrite/rewrite.conf", "rewrite/nhentai.conf"}
+ALLOWED_CONF_RE = re.compile(r"^(?:config\.example\.conf|rewrite/[a-z0-9][a-z0-9_-]*\.conf)$")
 SECRET_PATTERNS = (
     ("private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
     ("proxy_uri", re.compile(r"\b(?:ss|ssr|vmess|vless|trojan|hysteria2?)://[^\s\"']{12,}", re.I)),
@@ -558,7 +601,7 @@ def cmd_check_secrets(_args):
         if ext in FORBIDDEN_EXTS:
             issues.append({"file": norm, "reason": f"禁止提交敏感/抓包文件后缀 {ext}"})
             continue
-        if ext == ".conf" and norm not in ALLOWED_CONFS:
+        if ext == ".conf" and not ALLOWED_CONF_RE.fullmatch(norm):
             issues.append({"file": norm, "reason": "未在白名单中的 .conf 文件禁止提交"})
             continue
 
@@ -618,12 +661,17 @@ def main():
     comp.add_argument("--json", action="store_true")
     comp.set_defaults(run=cmd_compile)
 
-    prom = commands.add_parser("promote", help="将已验证的候选规则安全合入 rewrite/rewrite.conf")
+    prom = commands.add_parser("promote", help="将已验证的候选规则安全合入 rewrite/<app>.conf")
+    prom.add_argument("--app", default=DEFAULT_APP, help="目标 App 文件名（默认 zhihu，如 bilibili 会写入 rewrite/bilibili.conf）")
     prom.add_argument("--rules", type=Path, default=DEFAULT_RULES_PATH)
     prom.add_argument("--id", action="append", default=[], help="指定合入的规则 ID，可重复")
     prom.add_argument("--verified", action="store_true", help="合入所有 verified: true 的规则")
     prom.add_argument("--dry-run", action="store_true", help="仅预览合并结果，不写入文件")
     prom.set_defaults(run=cmd_promote)
+
+    scope_cmd = commands.add_parser("capture-scope", help="预览当前或指定 App 预设生成的 QX 抓包分流列表")
+    scope_cmd.add_argument("--preset", help="预设名（默认读取当前抓包预设）")
+    scope_cmd.set_defaults(run=lambda a: print(render_qx_capture_scope(preset_name=a.preset)[0], end=""))
 
     commands.add_parser("check-secrets", help="发布前敏感信息与禁止文件扫描").set_defaults(run=cmd_check_secrets)
 

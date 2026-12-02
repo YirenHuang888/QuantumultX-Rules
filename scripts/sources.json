@@ -1,26 +1,8 @@
 [
   {
-    "name": "splash",
-    "url": "https://raw.githubusercontent.com/hwind2021/QuantumultX-AdBlock-CN/777562c12956758c807d586a072dfd7f76ef96ba/quantumultx/filter/Splash-Killer.list",
-    "sha256": "b48973a25a8c9c4dd6835655ad4dcf29d9fa2ce5b02c3e9fd02a3b4505e6c41e",
-    "filename": "Splash-Killer.list"
-  },
-  {
-    "name": "adlite",
-    "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rule/QuantumultX/AdvertisingLite/AdvertisingLite.list",
-    "sha256": "566865dfe8f72c1145567c05d0a72ab8111443f4cddc9a8d636e7cfa756b8e10",
-    "filename": "AdvertisingLite.list"
-  },
-  {
     "name": "china",
     "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rule/QuantumultX/China/China.list",
     "sha256": "d1db36ac45b3615ee989cc2294e49559cf7d2c7e9826b00d716bc2cb436c09e1",
     "filename": "China.list"
-  },
-  {
-    "name": "adrewrite",
-    "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rewrite/QuantumultX/Advertising/Advertising.conf",
-    "sha256": "ff534003519b8cc3365f0890634ee1cf7a388986d47f6ee1382847d778245430",
-    "filename": "Advertising.conf"
   }
 ]
