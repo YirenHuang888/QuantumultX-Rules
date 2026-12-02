@@ -6,7 +6,7 @@ rules:
     note: 2026-12-02 实机抓包验证命中并配合拦截 118.89.204.198 生效
     enabled: true
     verified: true
-    url_regex: '^https://appcloud2\.zhihu\.com/v3/config(?:\?|$)'
+    url_regex: '^https://appcloud2\.zhihu\.com/v3/config(\?.*)?$'
     hostname:
       - appcloud2.zhihu.com
     methods: [GET]
@@ -18,7 +18,7 @@ rules:
     note: 2026-12-02 离线实抓样本 jq 等价校验通过，实机验收通过
     enabled: true
     verified: true
-    url_regex: '^https://api\.zhihu\.com/next-render(?:\?|$)'
+    url_regex: '^https://api\.zhihu\.com/next-render(\?.*)?$'
     hostname:
       - api.zhihu.com
     methods: [GET]
@@ -36,7 +36,7 @@ rules:
     note: 2026-12-02 离线实抓样本 jq 等价校验通过，实机验收通过
     enabled: true
     verified: true
-    url_regex: '^https://api\.zhihu\.com/commercial_api/answer/[0-9]+/bottom-v2(?:\?|$)'
+    url_regex: '^https://api\.zhihu\.com/commercial_api/answer/[0-9]+/bottom-v2(\?.*)?$'
     hostname:
       - api.zhihu.com
     methods: [GET]
