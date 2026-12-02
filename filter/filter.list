@@ -1,4 +1,7 @@
-# 个人域名分流
+# 个人域名与 HTTPDNS 分流
+# 拦截知乎 HTTPDNS，防止 api.zhihu.com 走纯 IP 绕过域名分流与重写
+ip-cidr, 118.89.204.198/32, reject
+ip6-cidr, 2402:4e00:1200:ed00:0:9089:6dac:96b6/128, reject
 host-suffix, gajukogyxywahu.com, reject
 host-suffix, ourdream.ai, reject
 host, btrace.qq.com, direct
