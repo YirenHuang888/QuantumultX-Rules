@@ -1,7 +1,17 @@
-# 个人域名与 HTTPDNS 分流
-# 拦截知乎 HTTPDNS，防止 api.zhihu.com 走纯 IP 绕过域名分流与重写
+# 个人本地分流规则（由 scripts/build_config.py 注入至 [filter_local]）
+
+# --- 知乎相关 ---
+# 拦截知乎 HTTPDNS IPv4，防止 api.zhihu.com 绕过域名分流与重写
 ip-cidr, 118.89.204.198/32, reject
+# 拦截知乎 HTTPDNS IPv6，防止双栈网络下通过 IPv6 绕过重写
 ip6-cidr, 2402:4e00:1200:ed00:0:9089:6dac:96b6/128, reject
+
+# --- nhentai 相关 ---
+# 拦截 nhentai 第三方跳转/弹窗广告域名
 host-suffix, gajukogyxywahu.com, reject
+# 拦截 nhentai 常见广告落地页域名
 host-suffix, ourdream.ai, reject
+
+# --- 第三方软件兼容例外 ---
+# 放行腾讯/微信诊断上报域名，避免被上游广告规则误杀
 host, btrace.qq.com, direct
