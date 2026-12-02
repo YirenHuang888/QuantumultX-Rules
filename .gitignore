@@ -8,6 +8,14 @@
 *.key
 *.mobileconfig
 *.har
+*.mitm
+*.flows
+*.pcap
+*.pcapng
+*.jsonl
+/.capture/
+/captures/
+.venv/
 .env*
 *.secrets*
 *credential*.json

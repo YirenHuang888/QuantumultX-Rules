@@ -10,6 +10,7 @@
 | [scripts/sources.json](scripts/sources.json) | 四份上游规则的固定提交和 SHA-256 |
 | [scripts/build_config.py](scripts/build_config.py) | 从公开规则、固定快照和私有底稿生成配置 |
 | [config.example.conf](config.example.conf) | 无节点凭据的基础样例，兜底走直连 |
+| [capture/README.md](capture/README.md) | iPhone 本机抓包、批次比较和候选规则验证 |
 
 ## 日常维护
 
