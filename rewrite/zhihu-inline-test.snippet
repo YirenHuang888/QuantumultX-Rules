@@ -1,0 +1,16 @@
+hostname = api.zhihu.com
+
+# ===== 知乎去广告 =====
+# 第三方广告预加载
+# 已实测屏蔽回答底部的第三方广告卡片，初测也能屏蔽回答之间的广告。
+^https://api\.zhihu\.com/commercial_api/sdk/prefetch url reject-dict
+# 开屏广告
+# 测试版：仅清空 launch 内层的 ads 数组。
+^https://api\.zhihu\.com/commercial_api/real_time_launch_v2 url jsonjq-response-body 'if type == "object" and (.launch? | type) == "string" then .launch |= (. as $raw | try (fromjson | if type == "object" and (.ads? | type) == "array" then (.ads = [] | tojson) else $raw end) catch $raw) else . end'
+# 首页推荐流广告
+# 测试版：仅移除 feed_advert，原样保留正常项和视频 ID。
+^https://api\.zhihu\.com/topstory/recommend url jsonjq-response-body 'if type == "object" and (.data? | type) == "array" then .data |= map(select(if type == "object" then .type != "feed_advert" else true end)) else . end'
+# 首页右下角悬浮广告
+# 测试版：发现 feed_egg 时沿用原规则的空对象响应。
+^https://api\.zhihu\.com/commercial_api/app_float_layer$ url jsonjq-response-body 'if type == "object" and has("feed_egg") then {} else . end'
+# ===== 知乎去广告结束 =====
