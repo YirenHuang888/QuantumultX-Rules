@@ -7,7 +7,8 @@ from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-RULE_SOURCES = (("splash", "reject"), ("adlite", "reject"), ("china", "direct"))
+GITHUB_RAW_BASE = "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main"
+RULE_SOURCES = (("splash", "reject", "开屏去广告"), ("adlite", "reject", "上游广告拦截"), ("china", "direct", "国内直连"))
 MARKER_FILTER = "# @personal-filter"
 MARKER_UPSTREAM_FILTER = "# @snapshot-filter"
 MARKER_REWRITE = "# @personal-rewrite"
@@ -125,7 +126,7 @@ def write_profile(base_path, cache, output, fresh_certificate):
     hosts = list(dict.fromkeys(original_hosts + personal_hosts + extra_hosts))
 
     snapshot_filters = []
-    for name, policy in RULE_SOURCES:
+    for name, policy, _tag in RULE_SOURCES:
         snapshot_filters.extend(with_policy(snapshot_lines(sources[name], cache), policy))
 
     add_rules(base, MARKER_FILTER, read_lines(ROOT / "filter" / "filter.list"))
@@ -142,15 +143,114 @@ def write_profile(base_path, cache, output, fresh_certificate):
     print(f"已生成 {output.name}，加载 {len(snapshot_filters)} 条固定分流、{len(extra_rewrites)} 条固定重写")
 
 
+def _insert_into_section(lines, section_name, new_rows, at_top=False):
+    header_pat = re.compile(rf"^\s*\[{re.escape(section_name)}\]\s*$", re.IGNORECASE)
+    any_header = re.compile(r"^\s*\[[a-z_]+\]\s*$", re.IGNORECASE)
+    for idx, line in enumerate(lines):
+        if header_pat.fullmatch(line):
+            if at_top:
+                lines[idx + 1:idx + 1] = new_rows
+                return
+            end = idx + 1
+            while end < len(lines) and not any_header.fullmatch(lines[end]):
+                end += 1
+            while end > idx + 1 and not lines[end - 1].strip():
+                end -= 1
+            lines[end:end] = new_rows
+            return
+    raise ValueError(f"未找到章节 [{section_name}]")
+
+
+def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab=False, lab_ip="192.168.137.1"):
+    """生成极简 ~70 行远程订阅版配置：个人分流放本地保优先，上游大列表与重写走固定远程订阅，零本地 JS 依赖。"""
+    if any(path.is_relative_to(ROOT) for path in (base_path, output)):
+        raise ValueError("私有基础配置和输出必须放在公开仓库外")
+    sources = {item["name"]: item for item in json.loads((ROOT / "scripts" / "sources.json").read_text(encoding="utf-8"))}
+    base = read_lines(base_path)
+    original_hostnames = [line for line in active(base) if re.match(r"^hostname\s*=", line, re.IGNORECASE)]
+    if len(original_hostnames) != 1:
+        raise ValueError("私有基础配置必须包含一行现有的 MITM hostname")
+    _, original_hosts = split_rewrite(original_hostnames)
+
+    base.remove(original_hostnames[0])
+    _, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
+    hosts = list(dict.fromkeys(original_hosts + personal_hosts))
+
+    personal_filters = active(read_lines(ROOT / "filter" / "filter.list"))
+    add_rules(base, MARKER_FILTER, personal_filters)
+    add_rules(base, MARKER_UPSTREAM_FILTER, [])
+    add_rules(base, MARKER_REWRITE, [])
+    add_rules(base, MARKER_UPSTREAM_REWRITE, [])
+    add_rules(base, MARKER_HOSTNAME, ["hostname = " + ", ".join(hosts)])
+
+    if fresh_certificate:
+        base = [line for line in base if not re.match(r"^\s*(?:p12|passphrase)\s*=", line, re.IGNORECASE)]
+
+    # 去掉底稿里冗余注释，保持清爽可读
+    cleaned = []
+    for line in base:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            continue
+        if not stripped and (not cleaned or not cleaned[-1].strip()):
+            continue
+        cleaned.append(line)
+    base = cleaned
+
+    complete_profile_sections(base)
+
+    filter_remotes = [
+        f"{sources[name]['url']}, tag={tag}, force-policy={policy}, update-interval=86400, opt-parser=false, enabled=true"
+        for name, policy, tag in RULE_SOURCES
+    ]
+    rewrite_remotes = [
+        f"{GITHUB_RAW_BASE}/rewrite/rewrite.conf, tag=知乎去广告, update-interval=86400, opt-parser=false, enabled=true",
+        f"{sources['adrewrite']['url']}, tag=上游去广告重写, update-interval=86400, opt-parser=false, enabled=true",
+    ]
+
+    if include_lab:
+        _insert_into_section(
+            base,
+            "server_local",
+            [f"http={lab_ip}:18880, fast-open=false, udp-relay=false, tag=PC-Mitmproxy"],
+        )
+        _insert_into_section(base, "policy", ["static=PC-Lab, direct, PC-Mitmproxy"])
+        _insert_into_section(base, "filter_local", ["host-suffix, zhihu.com, PC-Lab"], at_top=True)
+        rewrite_remotes.append(
+            f"https://{lab_ip}:18881/rewrite/candidates.conf, tag=PC-Lab-Candidates, update-interval=3600, opt-parser=false, enabled=false"
+        )
+
+    _insert_into_section(base, "filter_remote", filter_remotes)
+    _insert_into_section(base, "rewrite_remote", rewrite_remotes)
+
+    text = "\n".join(base).rstrip() + "\n"
+    atomic_write(output, text.encode("utf-8"))
+    print(f"已生成极简订阅版 {output.name}（共 {len(base)} 行，{len(filter_remotes)} 条远程分流、{len(rewrite_remotes)} 条远程重写）")
+
+
 def main():
     parser = argparse.ArgumentParser(description="从本地规则和固定上游快照生成 Quantumult X 私有配置")
     parser.add_argument("--base", type=Path, required=True, help="仓库外的私有基础配置")
-    parser.add_argument("--cache", type=Path, required=True, help="仓库外的固定快照目录")
+    parser.add_argument("--cache", type=Path, help="仓库外的固定快照目录（--mode local 时必填）")
     parser.add_argument("--output", type=Path, required=True, help="仓库外的配置输出路径")
+    parser.add_argument("--mode", choices=("local", "remote"), default="local", help="local=全离线打包版，remote=极简远程订阅版")
+    parser.add_argument("--include-lab", action="store_true", help="在 remote 模式下附带 PC-Lab 抓包调试开关")
+    parser.add_argument("--lab-ip", default="192.168.137.1", help="配合 --include-lab 的电脑局域网/热点 IP")
     parser.add_argument("--fresh-certificate", action="store_true", help="去掉旧的 MITM 证书和口令")
     args = parser.parse_args()
     try:
-        write_profile(args.base.resolve(), args.cache.resolve(), args.output.resolve(), args.fresh_certificate)
+        if args.mode == "remote":
+            write_clean_remote_profile(
+                args.base.resolve(),
+                args.output.resolve(),
+                args.fresh_certificate,
+                include_lab=args.include_lab,
+                lab_ip=args.lab_ip,
+            )
+        else:
+            if not args.cache:
+                raise ValueError("--mode local 需要提供 --cache 快照目录")
+            write_profile(args.base.resolve(), args.cache.resolve(), args.output.resolve(), args.fresh_certificate)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"生成失败：{error}\n")
 
