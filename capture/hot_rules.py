@@ -207,7 +207,13 @@ def compile_rule_to_jq(rule):
 def compile_rule_to_qx(rule):
     """编译为单行 Quantumult X rewrite 规则。"""
     if rule.raw.get("qx_override"):
-        return rule.raw["qx_override"].strip()
+        line = rule.raw["qx_override"].strip()
+        if "#" in line:
+            raise ValueError(f"规则 {rule.id} 的 QX 行包含 # 字符，会被 Quantumult X 当作行内注释截断")
+        return line
+
+    if "#" in rule.url_regex_str:
+        raise ValueError(f"规则 {rule.id} 的 url_regex 包含 # 字符，会被 Quantumult X 当作注释截断，请改用 (?:\\?|$)")
 
     action = rule.action
     if action in {"reject", "reject-200", "reject-dict", "reject-array", "reject-img"}:
@@ -215,8 +221,8 @@ def compile_rule_to_qx(rule):
 
     jq_expr = compile_rule_to_jq(rule)
     if jq_expr:
-        if "'" in jq_expr:
-            raise ValueError(f"规则 {rule.id} 编译后的 jq 表达式含单引号，不适合直接嵌入 QX 单引号参数")
+        if "'" in jq_expr or "#" in jq_expr:
+            raise ValueError(f"规则 {rule.id} 编译后的 jq 表达式含单引号或 #，不适合直接嵌入 QX 规则")
         return f"{rule.url_regex_str} url jsonjq-response-body '{jq_expr}'"
 
     raise ValueError(f"不支持编译为 QX 的规则动作：{action}")
