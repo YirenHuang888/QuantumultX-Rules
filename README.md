@@ -7,21 +7,24 @@
 不把所有规则都集中写死在主配置的 `[filter_local]` 和 `[rewrite_local]` 中，也不堆砌难以排查的黑盒外部去广告合集，而是**按单个 App 维度按需拆分远程链接**，分别挂载到 `[filter_remote]` 与 `[rewrite_remote]`：
 
 - **按需配对，不建空文件**：
-  - 需要同时拦截独立域名/HTTPDNS IP 与清洗响应体的 App，拆出 `filter/<app>.list` + `rewrite/<app>.conf`（如**知乎**）；
-  - 广告全混在主站域名下、只需路径/内容级拦截的 App，只建 `rewrite/<app>.conf`（如 **nhentai**）；
-  - 后续扩展 **B 站** 等新 App 时，按同样规范新增对应文件并挂入远程订阅即可。
+  - 需要拦截独立广告域名/HTTPDNS IP 且清洗主站响应体的 App，拆出 `filter/<app>.list` + `rewrite/<app>.conf`（如**知乎**、**nhentai**）；
+  - 公共第三方广告 SDK（穿山甲、优量汇、快手、百度等）收口到透明精简的 `filter/ads-sdk.list`，知乎、B 站等所有 App 共用，随时可一键开关；
+  - 后续扩展 **B 站** 等新 App 时，按同样规范按需新增对应文件并挂入远程订阅即可。
 - **独立管理启停**：在 Quantumult X 中可按单个 App 单独开启或关闭对应的分流/重写订阅，排查问题互不干扰。
 - **针对性维护更新**：某个 App 的广告接口变化时，只需修改该 App 对应的远程规则文件并在客户端刷新订阅，无需改动或重新导入整份主配置。
-- **主配置保持极简**：`[filter_local]` 仅保留局域网直连、国内 IP 与 `final` 兜底；`[rewrite_local]` 保持为空；`[mitm]` 域名由各 `[rewrite_remote]` 文件顶部自动合并。
+- **主配置保持极简**：`[filter_local]` 仅保留 5 条局域网直连与 `final` 兜底（`geoip, cn, direct` 放在 `[filter_remote]` 最底部 `filter/geoip-cn.list`，防止抢先放行国内 `ip-cidr` 拦截规则）；`[rewrite_local]` 保持为空；`[mitm]` 域名由各 `[rewrite_remote]` 文件顶部自动合并。
 
 配置组织示意：
 
 ```ini
 [filter_remote]
-# 按 App 独立挂载的分流规则
+# 按 App 独立挂载的分流规则 + 精简第三方广告 SDK
 https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/zhihu.list, tag=知乎分流, force-policy=reject, update-interval=86400, opt-parser=false, enabled=true
-# 唯一保留的上游分流：国内直连
+https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/nhentai.list, tag=nhentai分流, force-policy=reject, update-interval=86400, opt-parser=false, enabled=true
+https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/ads-sdk.list, tag=第三方广告SDK分流, force-policy=reject, update-interval=86400, opt-parser=false, enabled=true
+# 国内直连（域名 + 末尾兜底国内 IP）
 https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rule/QuantumultX/China/China.list, tag=国内直连, force-policy=direct, update-interval=86400, opt-parser=false, enabled=true
+https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/geoip-cn.list, tag=国内IP直连, force-policy=direct, update-interval=86400, opt-parser=false, enabled=true
 
 [rewrite_remote]
 # 按 App 独立挂载的重写规则（顶部 hostname 会自动合并进 MITM）
@@ -35,6 +38,9 @@ https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/rewrite/n
 | --- | --- |
 | [config.example.conf](config.example.conf) | **完整逐行注释的脱敏远程订阅模板**（补上机场订阅即可直接导入） |
 | [filter/zhihu.list](filter/zhihu.list) | 知乎远程分流：拦截 HTTPDNS IPv4/IPv6，防止绕过域名分流与重写 |
+| [filter/nhentai.list](filter/nhentai.list) | nhentai 远程分流：拦截右下角浮窗与外链第三方广告联盟域名 |
+| [filter/ads-sdk.list](filter/ads-sdk.list) | 精简国内第三方广告 SDK 分流（穿山甲/优量汇/快手/百度等，多 App 共用） |
+| [filter/geoip-cn.list](filter/geoip-cn.list) | 国内 IP 兜底直连（置于 `[filter_remote]` 末尾，确保不抢跑上方国内 `ip-cidr` 拦截） |
 | [rewrite/zhihu.conf](rewrite/zhihu.conf) | 知乎远程重写（8 条规则：禁 HTTPDNS、SDK 预加载、开屏、推荐流、悬浮窗、热榜、回答间、回答底部） |
 | [rewrite/nhentai.conf](rewrite/nhentai.conf) | nhentai 远程重写（2 条规则：阻断 `/api/v2/zones/(i\|h\|pu)` 弹窗源头 + 清空 `/api/v2/zones` 横幅 HTML） |
 | [scripts/zhihu.js](scripts/zhihu.js) | 知乎大响应体（~430 KB 首页推荐流与悬浮层）远程脚本，由 `rewrite/zhihu.conf` 通过 HTTPS URL 自动拉取缓存 |

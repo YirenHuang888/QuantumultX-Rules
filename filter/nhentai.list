@@ -1,0 +1,7 @@
+# nhentai 第三方广告联盟分流规则（供 [filter_remote] 订阅）
+# 拦截页面直接外链的右下角浮窗广告及弹窗跳转落地页域名（配合 rewrite/nhentai.conf 形成双保险）
+host-suffix, tsyndicate.com, reject
+host-suffix, clickadu.net, reject
+host-suffix, clickadu.com, reject
+host-suffix, gajukogyxywahu.com, reject
+host-suffix, ourdream.ai, reject

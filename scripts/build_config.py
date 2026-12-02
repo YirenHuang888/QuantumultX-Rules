@@ -15,8 +15,10 @@ APP_LABELS = {
     "bilibili": "B站",
     "wechat": "微信",
     "maimai": "脉脉",
+    "ads-sdk": "第三方广告SDK",
 }
-APP_ORDER = ("zhihu", "nhentai", "bilibili", "wechat", "maimai")
+APP_ORDER = ("zhihu", "nhentai", "bilibili", "wechat", "maimai", "ads-sdk")
+SPECIAL_FILTER_FILES = {"geoip-cn.list"}
 MARKER_FILTER = "# @personal-filter"
 MARKER_UPSTREAM_FILTER = "# @snapshot-filter"
 MARKER_REWRITE = "# @personal-rewrite"
@@ -58,7 +60,14 @@ def discover_app_files(folder, suffix):
     directory = ROOT / folder
     if not directory.is_dir():
         return []
-    return sorted((p for p in directory.iterdir() if p.is_file() and p.suffix == suffix), key=_app_sort_key)
+    return sorted(
+        (
+            p
+            for p in directory.iterdir()
+            if p.is_file() and p.suffix == suffix and not (folder == "filter" and p.name in SPECIAL_FILTER_FILES)
+        ),
+        key=_app_sort_key,
+    )
 
 
 def app_label(stem):
@@ -220,8 +229,11 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
     for line in original_hostnames:
         base.remove(line)
 
-    # 远程订阅版下，个人 App 规则全部走 *_remote，本地区块仅留全局底座
+    # 远程订阅版下，个人 App 规则全部走 *_remote，本地区块仅留内网直连与 final 兜底
+    # 移除 [filter_local] 中的 geoip, cn, direct（改由 [filter_remote] 末尾的 geoip-cn.list 承担，
+    # 防止 [filter_local] 的 geoip 抢先放行 [filter_remote] 中的国内 ip-cidr 拦截规则）
     _clear_section_active_lines(base, "rewrite_local")
+    base = [line for line in base if not re.match(r"^\s*geoip\s*,\s*cn\s*,\s*direct\s*$", line, re.IGNORECASE)]
     add_rules(base, MARKER_FILTER, [])
     add_rules(base, MARKER_UPSTREAM_FILTER, [])
     add_rules(base, MARKER_REWRITE, [])
@@ -257,6 +269,10 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
     for name, policy, tag in RULE_SOURCES:
         filter_remotes.append(
             f"{sources[name]['url']}, tag={tag}, force-policy={policy}, update-interval=86400, opt-parser=false, enabled=true"
+        )
+    if (ROOT / "filter" / "geoip-cn.list").is_file():
+        filter_remotes.append(
+            f"{GITHUB_RAW_BASE}/filter/geoip-cn.list, tag=国内IP直连, force-policy=direct, update-interval=86400, opt-parser=false, enabled=true"
         )
 
     rewrite_remotes = []

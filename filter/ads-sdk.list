@@ -1,0 +1,41 @@
+# 国内主流第三方广告 SDK 精简分流（供 [filter_remote] 订阅，知乎/B站等 App 共用）
+# 仅拦截纯广告 SDK 请求域名，不含业务域名，避免黑盒大列表误杀微信等正常软件
+
+# --- 穿山甲 / 字节广告 SDK ---
+host-keyword, pangolin-sdk-toutiao, reject
+host-suffix, pangolin-dsp-toutiao.com, reject
+host-suffix, pangolin-dsp-toutiao-b.com, reject
+host-suffix, pangolin.snssdk.com, reject
+host-suffix, pangolin-hl.snssdk.com, reject
+host-suffix, pangolin-lf.snssdk.com, reject
+host-suffix, pangolin-lq.snssdk.com, reject
+host-suffix, pangolinsdk.com, reject
+host-suffix, csjplatform.com, reject
+host-suffix, pglstatp-toutiao.com, reject
+host-suffix, ad.zijieapi.com, reject
+
+# --- 优量汇 / 腾讯广告 SDK ---
+host-suffix, gdt.qq.com, reject
+host-suffix, adsmind.gdtimg.com, reject
+host-suffix, sdk.e.qq.com, reject
+
+# --- 快手广告联盟 ---
+host-suffix, e.kuaishou.com, reject
+host-suffix, ad.partner.gifshow.com, reject
+
+# --- 百度百青藤 ---
+host-suffix, mobads.baidu.com, reject
+host-suffix, mobads-logs.baidu.com, reject
+host-suffix, mobads.baidu.cn, reject
+host-suffix, mobads-logs.baidu.cn, reject
+host-suffix, cpro.baidu.com, reject
+
+# --- 其他常见聚合广告 SDK ---
+host-suffix, sigmob.cn, reject
+host-suffix, anythinktech.com, reject
+host-suffix, rayjump.com, reject
+host-suffix, mintegral.com, reject
+host-suffix, tanx.com, reject
+host-suffix, miaozhen.com, reject
+host-suffix, beizi.biz, reject
+host-suffix, ubixioe.com, reject

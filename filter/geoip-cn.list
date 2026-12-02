@@ -1,0 +1,3 @@
+# 国内 IP 兜底直连（置于 [filter_remote] 最底部，紧跟 China.list 之后）
+# 放在 [filter_remote] 末尾而非 [filter_local]，可确保上方所有 App 远程分流（含国内 IP 的 ip-cidr）严格优先命中
+geoip, cn, direct
