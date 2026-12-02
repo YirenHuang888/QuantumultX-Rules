@@ -173,13 +173,13 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
     _, original_hosts = split_rewrite(original_hostnames)
 
     base.remove(original_hostnames[0])
-    _, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
+    personal_rewrites, personal_hosts = split_rewrite(read_lines(ROOT / "rewrite" / "rewrite.conf"))
     hosts = list(dict.fromkeys(original_hosts + personal_hosts))
 
     personal_filters = active(read_lines(ROOT / "filter" / "filter.list"))
     add_rules(base, MARKER_FILTER, personal_filters)
     add_rules(base, MARKER_UPSTREAM_FILTER, [])
-    add_rules(base, MARKER_REWRITE, [])
+    add_rules(base, MARKER_REWRITE, active(personal_rewrites))
     add_rules(base, MARKER_UPSTREAM_REWRITE, [])
     add_rules(base, MARKER_HOSTNAME, ["hostname = " + ", ".join(hosts)])
 
@@ -204,7 +204,6 @@ def write_clean_remote_profile(base_path, output, fresh_certificate, include_lab
         for name, policy, tag in RULE_SOURCES
     ]
     rewrite_remotes = [
-        f"{GITHUB_RAW_BASE}/rewrite/rewrite.conf, tag=知乎去广告, update-interval=86400, opt-parser=false, enabled=true",
         f"{sources['adrewrite']['url']}, tag=上游去广告重写, update-interval=86400, opt-parser=false, enabled=true",
     ]
 

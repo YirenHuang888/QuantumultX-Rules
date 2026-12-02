@@ -164,13 +164,13 @@ def compile_rule_to_jq(rule):
         path = rule.raw.get("path", "")
         cond = rule.raw.get("remove_if") or {}
         pred = _compile_condition_jq(cond)
+        # 禁止使用 def ...; 语法，因为 Quantumult X 会把 ; 当作行内注释截断整条规则。
         if not path or path == ".":
-            return f'def _drop: {pred}; if type == "array" then map(select(_drop | not)) else . end'
+            return f'if type == "array" then map(select(({pred}) | not)) else . end'
         jq_p = _jq_path(path)
         return (
-            f'def _drop: {pred}; '
             f'if type != "object" then . '
-            f'elif ({jq_p}? | type) == "array" then {jq_p} |= map(select(_drop | not)) '
+            f'elif ({jq_p}? | type) == "array" then {jq_p} |= map(select(({pred}) | not)) '
             f'else . end'
         )
 
@@ -208,12 +208,12 @@ def compile_rule_to_qx(rule):
     """编译为单行 Quantumult X rewrite 规则。"""
     if rule.raw.get("qx_override"):
         line = rule.raw["qx_override"].strip()
-        if "#" in line:
-            raise ValueError(f"规则 {rule.id} 的 QX 行包含 # 字符，会被 Quantumult X 当作行内注释截断")
+        if "#" in line or ";" in line:
+            raise ValueError(f"规则 {rule.id} 的 QX 行包含 # 或 ; 字符，会被 Quantumult X 当作注释截断")
         return line
 
-    if "#" in rule.url_regex_str:
-        raise ValueError(f"规则 {rule.id} 的 url_regex 包含 # 字符，会被 Quantumult X 当作注释截断，请改用 (?:\\?|$)")
+    if "#" in rule.url_regex_str or ";" in rule.url_regex_str:
+        raise ValueError(f"规则 {rule.id} 的 url_regex 包含 # 或 ; 字符，会被 Quantumult X 当作注释截断")
 
     action = rule.action
     if action in {"reject", "reject-200", "reject-dict", "reject-array", "reject-img"}:
@@ -221,8 +221,8 @@ def compile_rule_to_qx(rule):
 
     jq_expr = compile_rule_to_jq(rule)
     if jq_expr:
-        if "'" in jq_expr or "#" in jq_expr:
-            raise ValueError(f"规则 {rule.id} 编译后的 jq 表达式含单引号或 #，不适合直接嵌入 QX 规则")
+        if "'" in jq_expr or "#" in jq_expr or ";" in jq_expr:
+            raise ValueError(f"规则 {rule.id} 编译后的 jq 表达式含单引号、# 或 ;，会被 QX 截断")
         return f"{rule.url_regex_str} url jsonjq-response-body '{jq_expr}'"
 
     raise ValueError(f"不支持编译为 QX 的规则动作：{action}")
