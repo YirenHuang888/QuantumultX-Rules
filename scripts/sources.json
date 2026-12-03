@@ -1,8 +1,342 @@
-[
-  {
-    "name": "china",
-    "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rule/QuantumultX/China/China.list",
-    "sha256": "d1db36ac45b3615ee989cc2294e49559cf7d2c7e9826b00d716bc2cb436c09e1",
-    "filename": "China.list"
-  }
-]
+{
+  "general": {
+    "server_check_url": "http://www.qualcomm.cn/generate_204",
+    "server_check_timeout": 2000,
+    "resource_parser_url": "https://fastly.jsdelivr.net/gh/KOP-XIAO/QuantumultX@7dd59aa080d58383d4f3213d5c1f32a06614dcfe/Scripts/resource-parser.js",
+    "geo_location_checker": "http://ip-api.com/json/?lang=zh-CN, https://fastly.jsdelivr.net/gh/KOP-XIAO/QuantumultX@7dd59aa080d58383d4f3213d5c1f32a06614dcfe/Scripts/IP_API.js",
+    "fallback_udp_policy": "direct",
+    "profile_img_url": "https://github.githubassets.com/images/modules/site/integrators/google.png",
+    "excluded_routes": "239.255.255.250/32, 24.105.30.129/32, 185.60.112.157/32, 185.60.112.158/32, 182.162.132.1/32",
+    "dns_exclusion_list": "*.10099.com.cn, *.cmpassport.com, *.jegotrip.com.cn, *.icitymobile.mobi, id6.me, *.pingan.com.cn",
+    "udp_drop_list": "443, STUN, QUIC"
+  },
+  "dns": [
+    {
+      "entry": "server = 223.5.5.5",
+      "comment": "阿里云公共 DNS（国内解析稳定、延迟低）"
+    },
+    {
+      "entry": "server = 119.29.29.29:53",
+      "comment": "腾讯 DNSPod 公共 DNS"
+    },
+    {
+      "entry": "server = 119.28.28.28",
+      "comment": "腾讯 DNSPod 备用 DNS"
+    },
+    {
+      "entry": "server = 114.114.114.114",
+      "comment": "114 公共 DNS（兼容性强）"
+    },
+    {
+      "entry": "server = 117.50.10.10",
+      "comment": "OneDNS 公共 DNS"
+    },
+    {
+      "entry": "server = 202.141.176.93",
+      "comment": "中科大 USTC 公共 DNS（主）"
+    },
+    {
+      "entry": "server = 202.141.178.13",
+      "comment": "中科大 USTC 公共 DNS（备）"
+    },
+    {
+      "entry": "server = /*.icloud.com/119.29.29.29",
+      "comment": "iCloud / 腾讯 / 微信定向解析（改善微信转圈）"
+    },
+    {
+      "entry": "server = /*.icloud.com.cn/119.29.29.29"
+    },
+    {
+      "entry": "server = /*.tencent.com/119.29.29.29"
+    },
+    {
+      "entry": "server = /*.weixin.com/119.29.29.29"
+    }
+  ],
+  "mitm": {
+    "skip_validating_cert": true,
+    "force_sni_domain_name": false,
+    "exclude_hostnames": [
+      "-testflight.apple.com",
+      "-*.fcbox.com",
+      "-*huami.com",
+      "-*amemv.com",
+      "-*snssdk.com",
+      "-www.google.com"
+    ]
+  },
+  "filters": [
+    {
+      "group": "广告修正与域名去广告",
+      "name": "unbreak",
+      "url": "https://raw.githubusercontent.com/ddgksf2013/Filter/master/Unbreak.list",
+      "tag": "规则修正",
+      "force_policy": "direct",
+      "update_interval": 604800,
+      "opt_parser": true,
+      "enabled": true,
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/Direct.png",
+      "comment": "墨鱼广告误杀修正白名单（置于广告拦截之上，避免误杀正常网站）"
+    },
+    {
+      "group": "广告修正与域名去广告",
+      "name": "adrules",
+      "url": "https://raw.githubusercontent.com/Cats-Team/AdRules/main/qx.conf",
+      "tag": "广告终结者",
+      "force_policy": "reject",
+      "update_interval": 86400,
+      "opt_parser": true,
+      "enabled": true,
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/Advertising.png",
+      "comment": "Cats-Team 域名去广告合集（墨鱼同源，拦截第三方广告与追踪域名）"
+    },
+    {
+      "group": "自研小众补位分流",
+      "name": "nhentai",
+      "url": "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/nhentai.list",
+      "tag": "nhentai分流",
+      "force_policy": "reject",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true,
+      "comment": "拦截 nhentai 外链第三方广告联盟域名（社区合集未覆盖）"
+    },
+    {
+      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
+      "name": "wechat",
+      "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/QuantumultX/WeChat/WeChat.list",
+      "tag": "微信直连",
+      "force_policy": "direct",
+      "update_interval": 604800,
+      "opt_parser": false,
+      "enabled": true,
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/WeChat.png",
+      "comment": "微信常用域名直连（改善微信转圈与消息延迟）"
+    },
+    {
+      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
+      "name": "china",
+      "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rule/QuantumultX/China/China.list",
+      "sha256": "d1db36ac45b3615ee989cc2294e49559cf7d2c7e9826b00d716bc2cb436c09e1",
+      "filename": "China.list",
+      "tag": "国内直连",
+      "force_policy": "direct",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true,
+      "comment": "国内常见域名直连列表（固定版本约 2.6 万条，按域名直接命中降低延迟）"
+    },
+    {
+      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
+      "name": "asn_china",
+      "url": "https://raw.githubusercontent.com/VirgilClyne/GetSomeFries/main/ruleset/ASN.China.list",
+      "tag": "国内网站(ASN)",
+      "force_policy": "direct",
+      "update_interval": 604800,
+      "opt_parser": true,
+      "enabled": true,
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/China.png",
+      "comment": "中国大陆运营商 ASN 补充直连"
+    },
+    {
+      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
+      "name": "geoip_cn",
+      "url": "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/geoip-cn.list",
+      "tag": "国内IP直连",
+      "force_policy": "direct",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true,
+      "comment": "国内 IP 兜底直连（置于 [filter_remote] 最底部，确保不抢先放行上方拦截规则）"
+    }
+  ],
+  "rewrites": [
+    {
+      "group": "会员解锁",
+      "url": "https://ddgksf2013.top/rewrite/BiliBiliAdsLite.conf",
+      "tag": "哔哩广告净化Lite@ddgksf2013",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/bilibili.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "会员解锁",
+      "url": "https://raw.githubusercontent.com/app2smile/rules/master/module/spotify.conf",
+      "tag": "Spotify音乐VIP[音质≤高]@app2smile",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/Spotify.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://ddgksf2013.top/rewrite/StartUpAds.conf",
+      "tag": "墨鱼去开屏2.0@ddgksf2013",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/Advertising.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/AdBlock/CaiYunAds.conf",
+      "tag": "彩云天气净化@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/caiyuntianqi.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://ddgksf2013.top/scripts/zhihu.ads.js",
+      "tag": "知乎净化助手@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/zhihu.png",
+      "update_interval": 86400,
+      "opt_parser": true,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/AdBlock/YoutubeAds.conf",
+      "tag": "油管去广告@Maasea",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/YouTube.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://ddgksf2013.top/rewrite/WeiboEnhanced.conf",
+      "tag": "微博去广告@ddgksf2013",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/Weibo.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/AdBlock/AmapAds.conf",
+      "tag": "高德地图净化[卸载重装]@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/gaode.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/AdBlock/NeteaseAds.conf",
+      "tag": "网易云净化@ddgksf2013",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/Netease_Music.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "广告净化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/AdBlock/GoofishAds.conf",
+      "tag": "闲鱼净化[卸载重装]@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/xianyu.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "网页优化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/Html/Q-Search.conf",
+      "tag": "Safari超级搜索@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/search.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "网页优化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/Html/Douban.conf",
+      "tag": "豆瓣网页观影快捷跳转@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/douban.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "网页优化",
+      "url": "https://github.com/ddgksf2013/Rewrite/raw/master/Html/General.conf",
+      "tag": "Google重定向@DivineEngine",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/Google.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "功能增强",
+      "url": "https://ddgksf2013.top/rewrite/XiaoHongShuAds.conf",
+      "tag": "小红书净化+去水印@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/xiaohongshu.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "功能增强",
+      "url": "https://ddgksf2013.top/scripts/bdpan.ads.js",
+      "tag": "百度网盘净化@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/baiduwangpan.png",
+      "update_interval": 86400,
+      "opt_parser": true,
+      "enabled": true
+    },
+    {
+      "group": "功能增强",
+      "url": "https://raw.githubusercontent.com/ddgksf2013/Rewrite/master/Function/UnblockURLinWeChat.conf",
+      "tag": "微信解锁被屏蔽的URL@zZPiglet",
+      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/WeChat.png",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "功能增强",
+      "url": "https://ddgksf2013.top/scripts/bdpan.unlock.js",
+      "tag": "百度网盘倍速@ddgksf2013",
+      "img_url": "https://github.com/ddgksf2013/Icon/raw/master/qx/baiduwangpan.png",
+      "update_interval": 86400,
+      "opt_parser": true,
+      "enabled": true
+    },
+    {
+      "group": "功能增强",
+      "url": "https://raw.githubusercontent.com/chavyleung/scripts/master/box/rewrite/boxjs.rewrite.quanx.conf",
+      "tag": "BOXJS@chavyleung",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    },
+    {
+      "group": "自研小众补位",
+      "url": "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/rewrite/nhentai.conf",
+      "tag": "nhentai重写",
+      "update_interval": 86400,
+      "opt_parser": false,
+      "enabled": true
+    }
+  ],
+  "tasks": [
+    {
+      "type": "event-interaction",
+      "url": "https://raw.githubusercontent.com/KOP-XIAO/QuantumultX/master/Scripts/streaming-ui-check.js",
+      "tag": "流媒体解锁查询",
+      "img_url": "arrowtriangle.right.square.system",
+      "enabled": true,
+      "comment": "在节点测速页面手动触发，查询当前节点流媒体解锁状态"
+    },
+    {
+      "type": "event-interaction",
+      "url": "https://ddgksf2013.top/scripts/server-info-pure.js",
+      "tag": "节点纯净度详情",
+      "img_url": "checkmark.shield.fill.system",
+      "enabled": true,
+      "comment": "在节点测速页面手动触发，查询出口 IP 纯净度与欺诈评分"
+    }
+  ]
+}

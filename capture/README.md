@@ -21,11 +21,23 @@ Copy-Item capture/candidate_rules.example.yaml (Join-Path $env:LOCALAPPDATA 'iPh
 
 ---
 
+## Clash TUN 开着时启动 Windows 移动热点
+
+在这台电脑上，Windows 热点共享物理 `WLAN` 时会开启该网卡的 IPv4 转发，与 Clash TUN 的路由冲突。固定出口到 `WLAN` 虽能让部分代理流量恢复，但国内 `DIRECT` 仍可能超时，不能视为修复。
+
+实测可用的方式是先关闭普通热点、保持 TUN 开启，再用 [hotspot.ps1](hotspot.ps1) 将热点上游显式设为 `Mihomo`。本机热点网关是 `192.168.137.1`。脚本会在启动前后同时检查电脑的国内直连和外网访问；启动后检测失败会尝试关闭热点。手机端联网和抓包端口仍需分别实测。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File capture/hotspot.ps1 -Action Toggle
+```
+
+同一命令再执行一次即可关闭；也可以用 `Start`、`Stop` 或 `Status` 明确指定操作。默认端口为 `7897`，不同环境可通过 `-ProxyPort` 指定本机 Clash HTTP/混合端口。
+
 ## 两阶段工作流
 
 ### 一次性手机端配置（做完永久复用，换 App 零手动改配置）
 
-通过 `scripts/build_config.py --mode remote --include-lab` 生成的配置已自带以下 3 条调试入口（默认固定指向 Windows 移动热点 IP `192.168.137.1`，平时均为关闭状态）：
+通过 `scripts/build_config.py --target me`（或 `--build-all`）生成的自用配置已自带以下 3 条调试入口（默认固定指向 Windows 移动热点 IP `192.168.137.1`，平时均为关闭状态）：
 
 ```powershell
 $py = Join-Path $env:LOCALAPPDATA 'iPhoneCapture\venv\Scripts\python.exe'

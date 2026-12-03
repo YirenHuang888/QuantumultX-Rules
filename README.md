@@ -1,109 +1,83 @@
-# Quantumult X 个人规则
+# Quantumult X 个人配置与规则
 
-本仓库用于维护个人 Quantumult X 去广告与分流规则，核心思路是**按 App 拆分、按需挂载为独立远程订阅**，尽量保持主配置 `*_local` 极简干净，同时**无需往手机 `Scripts` 目录手动复制任何脚本文件**（需 Quantumult X 1.5.3+）。
+自用（兼顾对象手机）的 Quantumult X 配置构建脚本与规则托管仓库。
 
-## 设计理念：按 App 拆分的模块化远程订阅
+- 建这个仓库的主要目的，是把自用小众规则放到 GitHub 上，方便 Quantumult X 在 `[filter_remote]` / `[rewrite_remote]` 里直接填链接自动更新。
+- 热门 App 的去广告重写与通用广告拦截直接引用社区现成规则（墨鱼、AdRules 等），不再重复造轮子；这里只按需补自己用到的站点规则，并去掉不需要的多层分流策略组。
+- [config.example.conf](config.example.conf) 是去掉机场订阅与 MITM 私钥后的脱敏模板，有需要可自取参考；整体以个人和对象的日常使用习惯为准，不做通用适配。
 
-不把所有规则都集中写死在主配置的 `[filter_local]` 和 `[rewrite_local]` 中，也不堆砌难以排查的黑盒外部去广告合集，而是**按单个 App 维度按需拆分远程链接**，分别挂载到 `[filter_remote]` 与 `[rewrite_remote]`：
+## 目录说明
 
-- **按需配对，不建空文件**：
-  - 需要拦截独立广告域名/HTTPDNS IP 且清洗主站响应体的 App，拆出 `filter/<app>.list` + `rewrite/<app>.conf`（如**知乎**、**nhentai**）；
-  - 公共第三方广告 SDK（穿山甲、优量汇、快手、百度等）收口到透明精简的 `filter/ads-sdk.list`，知乎、B 站等所有 App 共用，随时可一键开关；
-  - 后续扩展 **B 站** 等新 App 时，按同样规范按需新增对应文件并挂入远程订阅即可。
-- **独立管理启停**：在 Quantumult X 中可按单个 App 单独开启或关闭对应的分流/重写订阅，排查问题互不干扰。
-- **针对性维护更新**：某个 App 的广告接口变化时，只需修改该 App 对应的远程规则文件并在客户端刷新订阅，无需改动或重新导入整份主配置。
-- **主配置保持极简**：`[filter_local]` 仅保留 5 条局域网直连与 `final` 兜底（`geoip, cn, direct` 放在 `[filter_remote]` 最底部 `filter/geoip-cn.list`，防止抢先放行国内 `ip-cidr` 拦截规则）；`[rewrite_local]` 保持为空；`[mitm]` 域名由各 `[rewrite_remote]` 文件顶部自动合并。
+| 路径 | 说明 |
+| :--- | :--- |
+| [config.example.conf](config.example.conf) | 脱敏后的配置模板（由脚本自动生成，不含机场订阅和 MITM 证书） |
+| [scripts/sources.json](scripts/sources.json) | 统一清单：基础参数、DNS、远程分流/重写链接与交互任务 |
+| [scripts/build_config.py](scripts/build_config.py) | 读取清单与仓库外私有凭证，按需生成自用版、对象版与公开模板 |
+| [filter/nhentai.list](filter/nhentai.list) / [rewrite/nhentai.conf](rewrite/nhentai.conf) | 现役自用补位规则（nhentai 广告与弹窗拦截） |
+| [filter/geoip-cn.list](filter/geoip-cn.list) | 国内 IP 兜底直连（放在 `[filter_remote]` 最底部，避免抢跑上方拦截规则） |
+| [filter/zhihu.list](filter/zhihu.list) / [rewrite/zhihu.conf](rewrite/zhihu.conf) / [scripts/zhihu.js](scripts/zhihu.js) / [filter/ads-sdk.list](filter/ads-sdk.list) | 之前自写并留存备用的规则，当前默认配置已改用墨鱼/AdRules 上游 |
+| [capture/README.md](capture/README.md) | 本地 Windows + iPhone 抓包与规则调试笔记 |
 
-配置组织示意：
+## 配置简述
+
+- **策略组**：删掉了苹果服务、国际媒体、全球加速、兜底分流等独立策略组，只留一个主入口 **`节点选择`**，包含 `🇯🇵 日本优选`、`🇺🇸 美国优选`、`🇸🇬 新加坡优选` 和全节点延迟优选 **`⚡ 自动最快`**（正则自动排除机场的剩余流量/到期时间等信息节点）。
+- **分流**：只保留广告修正、域名去广告、自用补位和国内直连（微信直连 + `China.list` + `ASN.China.list` + 末尾 `geoip-cn.list`），其余流量走 `节点选择`。
+- **重写**：保留上游全套远程重写开关 + 自用补位，具体用不到的 App 直接在手机 QX 里手动关开关即可。
+
+## 公私隔离与构建
+
+机场订阅链接和 MITM 证书不放进公开仓库，统一放在仓库外 `../fack-ads-private/secrets.conf`：
 
 ```ini
-[filter_remote]
-# 按 App 独立挂载的分流规则 + 精简第三方广告 SDK
-https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/zhihu.list, tag=知乎分流, force-policy=reject, update-interval=86400, opt-parser=false, enabled=true
-https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/nhentai.list, tag=nhentai分流, force-policy=reject, update-interval=86400, opt-parser=false, enabled=true
-https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/ads-sdk.list, tag=第三方广告SDK分流, force-policy=reject, update-interval=86400, opt-parser=false, enabled=true
-# 国内直连（域名 + 末尾兜底国内 IP）
-https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rule/QuantumultX/China/China.list, tag=国内直连, force-policy=direct, update-interval=86400, opt-parser=false, enabled=true
-https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/geoip-cn.list, tag=国内IP直连, force-policy=direct, update-interval=86400, opt-parser=false, enabled=true
+[server_remote]
+https://your-airport.example/subscribe?token=REPLACE_ME, tag=我的机场, update-interval=172800, opt-parser=true, enabled=true
 
-[rewrite_remote]
-# 按 App 独立挂载的重写规则（顶部 hostname 会自动合并进 MITM）
-https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/rewrite/zhihu.conf, tag=知乎重写, update-interval=86400, opt-parser=false, enabled=true
-https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/rewrite/nhentai.conf, tag=nhentai重写, update-interval=86400, opt-parser=false, enabled=true
+[mitm]
+# 填入从旧配置导出的口令与证书正文后取消注释：
+# passphrase = <你的口令>
+# p12 = <你的 Base64 证书内容>
 ```
 
-## 仓库文件一览
+根据需要从同一份清单构建三个版本：
 
-| 文件 | 用途 |
-| --- | --- |
-| [config.example.conf](config.example.conf) | **完整逐行注释的脱敏远程订阅模板**（补上机场订阅即可直接导入） |
-| [filter/zhihu.list](filter/zhihu.list) | 知乎远程分流：拦截 HTTPDNS IPv4/IPv6，防止绕过域名分流与重写 |
-| [filter/nhentai.list](filter/nhentai.list) | nhentai 远程分流：拦截右下角浮窗与外链第三方广告联盟域名 |
-| [filter/ads-sdk.list](filter/ads-sdk.list) | 精简国内第三方广告 SDK 分流（穿山甲/优量汇/快手/百度等，多 App 共用） |
-| [filter/geoip-cn.list](filter/geoip-cn.list) | 国内 IP 兜底直连（置于 `[filter_remote]` 末尾，确保不抢跑上方国内 `ip-cidr` 拦截） |
-| [rewrite/zhihu.conf](rewrite/zhihu.conf) | 知乎远程重写（8 条规则：禁 HTTPDNS、SDK 预加载、开屏、推荐流、悬浮窗、热榜、回答间、回答底部） |
-| [rewrite/nhentai.conf](rewrite/nhentai.conf) | nhentai 远程重写（2 条规则：阻断 `/api/v2/zones/(i\|h\|pu)` 弹窗源头 + 清空 `/api/v2/zones` 横幅 HTML） |
-| [scripts/zhihu.js](scripts/zhihu.js) | 知乎大响应体（~430 KB 首页推荐流与悬浮层）远程脚本，由 `rewrite/zhihu.conf` 通过 HTTPS URL 自动拉取缓存 |
-| [scripts/sources.json](scripts/sources.json) | 上游国内直连规则（`China.list`）的固定提交与 SHA-256 校验值 |
-| [scripts/build_config.py](scripts/build_config.py) | 结合仓库外私有底稿生成极简远程订阅版（`--mode remote`）或全离线打包版（`--mode local`） |
-| [capture/README.md](capture/README.md) | iPhone 无缝抓包、动态 App 抓包范围订阅、热加载试规则与本地 HTTPS 验收 |
+| 目标 | 输出路径 | 机场订阅 | MITM 证书 | PC-Lab 调试 | 默认策略 | 是否入公开库 |
+| :--- | :--- | :---: | :---: | :---: | :--- | :---: |
+| `me`（自用） | `../fack-ads-private/dist/config.me.conf` | 有 | 有 | 有（默认关） | `🇯🇵 日本优选` | 否 |
+| `partner`（对象） | `../fack-ads-private/dist/config.partner.conf` | 有 | 无 | 无 | `⚡ 自动最快` | 否 |
+| `public`（公开模板） | [config.example.conf](config.example.conf) | 无 | 无 | 无 | `🇯🇵 日本优选` | 是 |
 
----
-
-## 一、直接使用带注释的模板（适合分享或从零配置）
-
-直接查看或下载 [config.example.conf](config.example.conf)：
-- 所有区域与每一条规则均已附带中文用途注释；
-- 导入 Quantumult X 后，在 `[server_remote]` 填入自己的节点订阅，更新全部远程资源并生成信任 MITM 证书即可。
-
----
-
-## 二、通过脚本生成私有配置
-
-私有底稿（含节点订阅与 MITM 证书）及生成结果始终放在公开仓库外（如 `../fack-ads-private/local-first/`）：
+常用命令：
 
 ```powershell
-# 1) 自用极简版（附带固定热点 IP 192.168.137.1 的 PC-Lab 抓包调试入口，默认关闭）
-python scripts/build_config.py --mode remote --include-lab `
-  --base ../fack-ads-private/local-first/base.private.conf `
-  --output ../fack-ads-private/local-first/config.clean.conf
+# 一次更新全部三份配置
+python scripts/build_config.py --build-all
 
-# 2) 从零部署 / 分享给第二台手机的极简版（去掉旧证书与调试入口）
-python scripts/build_config.py --mode remote --fresh-certificate `
-  --base ../fack-ads-private/local-first/base.private.conf `
-  --output ../fack-ads-private/local-first/config.clean.share.conf
-
-# 3) 如需完全离线打包版（将个人规则与国内直连快照全部内嵌），可使用 --mode local
-python scripts/build_config.py --mode local `
-  --base ../fack-ads-private/local-first/base.private.conf `
-  --cache ../fack-ads-private/upstream-20261202 `
-  --output ../fack-ads-private/local-first/config.phone.conf
+# 单独生成某一版（public 不依赖 secrets.conf）
+python scripts/build_config.py --target public
+python scripts/build_config.py --target me
+python scripts/build_config.py --target partner
 ```
 
----
+> 平时只改公开库里的单个 `filter/` 或 `rewrite/` 文件时，推送后手机端刷新远程资源即可，不用重新构建导入主配置。私有目录 `../fack-ads-private/` 可按需单独做本地/私有库备份。
 
-## 三、从零开始在手机上配齐（3 步）
+## 手机导入备忘
 
-> 无需往手机 `Scripts` 目录拷任何本地脚本文件：小响应体接口走原生 `reject` / `reject-dict` / `jsonjq-response-body`，知乎首页 430 KB 推荐流与悬浮层通过远程 HTTPS URL 自动拉取 [scripts/zhihu.js](scripts/zhihu.js)。
+1. 导入对应的 `.conf`（建议导入前先在 QX 导出旧配置备份）。
+2. 先点「更新全部节点资源」，再点「更新全部远程分流」和「更新全部远程重写」。
+3. 自用版沿用旧证书无需重装；对象版或新设备需在 QX「MITM」中生成并安装证书，再于 iOS「设置 → 通用 → 关于本机 → 证书信任设置」开启完全信任，最后确认主界面的「重写」和「MitM」开关已打开。
 
-1. **导入配置**：在 Quantumult X 点右下角风车 →「配置文件」→ 先导出当前配置作备份 → 再点「导入配置」选择配置文件。
-2. **拉取远程规则与信任证书**：
-   - 点「更新全部节点资源 / 远程分流 / 远程重写」，QX 会自动拉取远程规则与脚本；
-   - 新设备请在「MITM」中生成并安装本机证书，再到 iOS「设置 → 通用 → 关于本机 → 证书信任设置」开启完全信任。
-3. **打开开关验收**：确认 Quantumult X 主界面的 **「重写」** 和 **「MitM」** 开关均已开启，杀掉目标 App 后台重开验收。
+## 提交前检查
 
----
-
-## 四、私下分享与安全边界
-
-- 给第二台手机分享时，只分享 `--fresh-certificate` 生成的配置（已清除个人 MITM 证书与口令）；对外分享请使用脱敏后的 [config.example.conf](config.example.conf)（不含机场订阅）。
-- 节点订阅链接、密码、证书、口令与抓包原件均严格保存在仓库外；每次提交前运行脱敏检查：
+`build_config.py` 默认禁止将 `me` / `partner` 输出到公开仓库内；每次提交前再跑一遍敏感信息扫描：
 
 ```powershell
 & "$env:LOCALAPPDATA\iPhoneCapture\venv\Scripts\python.exe" capture/rule_sync.py check-secrets
-git diff --cached --stat
+git status --short
 ```
 
-## 上游归属
+## 引用的上游来源
 
-固定版本国内直连分流来自 [blackmatrix7/ios_rule_script](https://github.com/blackmatrix7/ios_rule_script)（锁定提交与哈希见 [scripts/sources.json](scripts/sources.json)）；知乎脚本 [scripts/zhihu.js](scripts/zhihu.js) 许可见 [scripts/LICENSE.app2smile.txt](scripts/LICENSE.app2smile.txt)。
+- 去广告重写与修正规则：[@ddgksf2013（墨鱼）](https://t.me/ddgksf2021)、[Cats-Team/AdRules](https://github.com/Cats-Team/AdRules)、[@app2smile](https://github.com/app2smile/rules)、[@chavyleung](https://github.com/chavyleung/scripts)
+- 资源解析器与节点查询脚本：[KOP-XIAO/QuantumultX](https://github.com/KOP-XIAO/QuantumultX)
+- 国内直连规则：[blackmatrix7/ios_rule_script](https://github.com/blackmatrix7/ios_rule_script)、[VirgilClyne/GetSomeFries](https://github.com/VirgilClyne/GetSomeFries)
+- 备用知乎脚本许可：[scripts/LICENSE.app2smile.txt](scripts/LICENSE.app2smile.txt)
