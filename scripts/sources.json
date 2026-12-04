@@ -102,52 +102,16 @@
       "comment": "拦截 nhentai 外链第三方广告联盟域名（社区合集未覆盖）"
     },
     {
-      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
-      "name": "wechat",
-      "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/QuantumultX/WeChat/WeChat.list",
-      "tag": "微信直连",
-      "force_policy": "direct",
-      "update_interval": 604800,
-      "opt_parser": false,
-      "enabled": true,
-      "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/WeChat.png",
-      "comment": "微信常用域名直连（改善微信转圈与消息延迟）"
-    },
-    {
-      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
-      "name": "china",
-      "url": "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/0b6897dc17e0c513d25449c935a9694818e32f0c/rule/QuantumultX/China/China.list",
-      "sha256": "d1db36ac45b3615ee989cc2294e49559cf7d2c7e9826b00d716bc2cb436c09e1",
-      "filename": "China.list",
+      "group": "国内直连合集（置于末尾，防止抢跑上方拦截规则）",
+      "name": "direct_cn",
+      "url": "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/direct-cn.list",
       "tag": "国内直连",
       "force_policy": "direct",
       "update_interval": 86400,
       "opt_parser": false,
       "enabled": true,
-      "comment": "国内常见域名直连列表（固定版本约 2.6 万条，按域名直接命中降低延迟）"
-    },
-    {
-      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
-      "name": "asn_china",
-      "url": "https://raw.githubusercontent.com/VirgilClyne/GetSomeFries/main/ruleset/ASN.China.list",
-      "tag": "国内网站(ASN)",
-      "force_policy": "direct",
-      "update_interval": 604800,
-      "opt_parser": true,
-      "enabled": true,
       "img_url": "https://github.com/Koolson/Qure/raw/master/IconSet/mini/China.png",
-      "comment": "中国大陆运营商 ASN 补充直连"
-    },
-    {
-      "group": "国内直连（置于末尾，防止抢跑上方拦截规则）",
-      "name": "geoip_cn",
-      "url": "https://raw.githubusercontent.com/YirenHuang888/QuantumultX-Rules/main/filter/geoip-cn.list",
-      "tag": "国内IP直连",
-      "force_policy": "direct",
-      "update_interval": 86400,
-      "opt_parser": false,
-      "enabled": true,
-      "comment": "国内 IP 兜底直连（置于 [filter_remote] 最底部，确保不抢先放行上方拦截规则）"
+      "comment": "单条国内直连合集：合并固定版 China.list + 微信补充域名 + 末尾 geoip, cn 兜底（约 3,760 条）"
     }
   ],
   "rewrites": [

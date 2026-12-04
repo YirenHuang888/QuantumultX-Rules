@@ -13,15 +13,15 @@
 | [config.example.conf](config.example.conf) | 脱敏后的配置模板（由脚本自动生成，不含机场订阅和 MITM 证书） |
 | [scripts/sources.json](scripts/sources.json) | 统一清单：基础参数、DNS、远程分流/重写链接与交互任务 |
 | [scripts/build_config.py](scripts/build_config.py) | 读取清单与仓库外私有凭证，按需生成自用版、对象版与公开模板 |
+| [filter/direct-cn.list](filter/direct-cn.list) | 单条国内直连合集（合并固定版 `China.list` + 微信独有补充域名 + 末尾 `geoip, cn, direct`，共 3,760 条） |
 | [filter/nhentai.list](filter/nhentai.list) / [rewrite/nhentai.conf](rewrite/nhentai.conf) | 现役自用补位规则（nhentai 广告与弹窗拦截） |
-| [filter/geoip-cn.list](filter/geoip-cn.list) | 国内 IP 兜底直连（放在 `[filter_remote]` 最底部，避免抢跑上方拦截规则） |
-| [filter/zhihu.list](filter/zhihu.list) / [rewrite/zhihu.conf](rewrite/zhihu.conf) / [scripts/zhihu.js](scripts/zhihu.js) / [filter/ads-sdk.list](filter/ads-sdk.list) | 之前自写并留存备用的规则，当前默认配置已改用墨鱼/AdRules 上游 |
+| [filter/zhihu.list](filter/zhihu.list) / [rewrite/zhihu.conf](rewrite/zhihu.conf) / [scripts/zhihu.js](scripts/zhihu.js) / [filter/ads-sdk.list](filter/ads-sdk.list) / [filter/geoip-cn.list](filter/geoip-cn.list) | 之前留存的备用规则文件（当前默认配置已改用上游重写与合并后的 `direct-cn.list`） |
 | [capture/README.md](capture/README.md) | 本地 Windows + iPhone 抓包与规则调试笔记 |
 
 ## 配置简述
 
 - **策略组**：删掉了苹果服务、国际媒体、全球加速、兜底分流等独立策略组，只留一个主入口 **`节点选择`**，包含 `🇯🇵 日本优选`、`🇺🇸 美国优选`、`🇸🇬 新加坡优选` 和全节点延迟优选 **`⚡ 自动最快`**（正则自动排除机场的剩余流量/到期时间等信息节点）。
-- **分流**：只保留广告修正、域名去广告、自用补位和国内直连（微信直连 + `China.list` + `ASN.China.list` + 末尾 `geoip-cn.list`），其余流量走 `节点选择`。
+- **分流**：`[filter_remote]` 仅保留 4 条——广告修正、域名去广告、自用 `nhentai` 补位和单条国内直连合集（[filter/direct-cn.list](filter/direct-cn.list)），其余流量走 `节点选择`。
 - **重写**：保留上游全套远程重写开关 + 自用补位，具体用不到的 App 直接在手机 QX 里手动关开关即可。
 
 ## 公私隔离与构建
@@ -79,5 +79,5 @@ git status --short
 
 - 去广告重写与修正规则：[@ddgksf2013（墨鱼）](https://t.me/ddgksf2021)、[Cats-Team/AdRules](https://github.com/Cats-Team/AdRules)、[@app2smile](https://github.com/app2smile/rules)、[@chavyleung](https://github.com/chavyleung/scripts)
 - 资源解析器与节点查询脚本：[KOP-XIAO/QuantumultX](https://github.com/KOP-XIAO/QuantumultX)
-- 国内直连规则：[blackmatrix7/ios_rule_script](https://github.com/blackmatrix7/ios_rule_script)、[VirgilClyne/GetSomeFries](https://github.com/VirgilClyne/GetSomeFries)
+- 国内直连规则基线：[blackmatrix7/ios_rule_script](https://github.com/blackmatrix7/ios_rule_script)（`China.list` 与 `WeChat.list` 补充域名）
 - 备用知乎脚本许可：[scripts/LICENSE.app2smile.txt](scripts/LICENSE.app2smile.txt)
